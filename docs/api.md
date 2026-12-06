@@ -1,86 +1,86 @@
 # HTTP API
 
-The dashboard server exposes an HTTP API on the same port, `http://localhost:3456` by default. It listens on `127.0.0.1` unless you set `HOST`. Non-loopback mutating requests require `API_KEY` in `.env` (sent in the `x-api-key` header). Scope any route to a specific channel workspace by sending `x-workspace-id: <workspaceId>` (or `?workspace=<workspaceId>` on media/SSE GET routes); unknown workspace IDs fail closed with `404`.
+The dashboard server exposes an HTTP API on the same port, `http://localhost:1564` by default. If the starting port is occupied, use the next available port printed at startup. It listens on `127.0.0.1` unless you set `HOST`. Non-loopback mutating requests require `API_KEY` in `.env` (sent in the `x-api-key` header). Scope any route to a specific channel workspace by sending `x-workspace-id: <workspaceId>` (or `?workspace=<workspaceId>` on media/SSE GET routes); unknown workspace IDs fail closed with `404`.
 
 ## Common requests
 
 ```bash
 # health check
-curl http://localhost:3456/health
+curl http://localhost:1564/health
 
 # queue a video-generation job
-curl -X POST http://localhost:3456/generate \
+curl -X POST http://localhost:1564/generate \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"topic": "Top 10 Life Hacks", "style": "list"}'
 
 # inspect the returned background job
-curl http://localhost:3456/api/jobs/:jobId
+curl http://localhost:1564/api/jobs/:jobId
 
 # resume a failed/interrupted job from its first incomplete checkpoint
-curl -X POST http://localhost:3456/api/jobs/:jobId/resume \
+curl -X POST http://localhost:1564/api/jobs/:jobId/resume \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{}'
 
 # intentionally regenerate a selected stage and everything after it
-curl -X POST http://localhost:3456/api/jobs/:jobId/resume \
+curl -X POST http://localhost:1564/api/jobs/:jobId/resume \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"stage":"thumbnail"}'
 
 # inspect the latest production-readiness evidence
-curl http://localhost:3456/api/readiness
+curl http://localhost:1564/api/readiness
 
 # run harmless live probes; add {"includePaidMedia":true} only to test paid image generation
-curl -X POST http://localhost:3456/api/readiness/run \
+curl -X POST http://localhost:1564/api/readiness/run \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"includePaidMedia":false}'
 
 # save a channel strategy
-curl -X PUT http://localhost:3456/api/operator/strategy \
+curl -X PUT http://localhost:1564/api/operator/strategy \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"objective":"Own practical AI automation for small teams","audience":"Small business operators","contentPillars":["AI workflows","Automation playbooks"],"cadencePerWeek":2,"videosPerRun":2,"defaultFormat":"tutorial","defaultLength":"medium","primaryKpi":"subscribers","targetValue":100,"targetWindowDays":28,"monthlyBudget":250,"outcomeCurrency":"USD","status":"draft"}'
 
 # activate the saved strategy and start a background operator run
-curl -X POST http://localhost:3456/api/operator/start \
+curl -X POST http://localhost:1564/api/operator/start \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{}'
 
 # resume an interrupted operator run from its saved plan
-curl -X POST http://localhost:3456/api/operator/runs/:runId/resume \
+curl -X POST http://localhost:1564/api/operator/runs/:runId/resume \
   -H "x-api-key: $API_KEY"
 
 # view schedule
-curl http://localhost:3456/schedule
+curl http://localhost:1564/schedule
 
 # get analytics
-curl http://localhost:3456/analytics
+curl http://localhost:1564/analytics
 
 # get the goal-aligned Outcome & ROI Studio summary
-curl http://localhost:3456/api/outcomes
+curl http://localhost:1564/api/outcomes
 
 # approve an evidence-backed learning for future autonomous plans
-curl -X POST http://localhost:3456/api/learning/recommendations/:recommendationId/approve \
+curl -X POST http://localhost:1564/api/learning/recommendations/:recommendationId/approve \
   -H "x-api-key: $API_KEY"
 
 # inspect controlled experiments and eligible published videos
-curl http://localhost:3456/api/experiments
+curl http://localhost:1564/api/experiments
 
 # create and approve a packaging test plan (start/adopt are separate confirmed actions)
-curl -X POST http://localhost:3456/api/experiments \
+curl -X POST http://localhost:1564/api/experiments \
   -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
   -d '{"productionId":"production-id","armDurationHours":48,"minImpressions":1000}'
-curl -X POST http://localhost:3456/api/experiments/:experimentId/approve \
+curl -X POST http://localhost:1564/api/experiments/:experimentId/approve \
   -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
   -d '{"confirmed":true}'
 
 # inspect, edit, and approve content before scheduling
-curl http://localhost:3456/api/content/:contentId
-curl -X POST http://localhost:3456/api/content/:contentId/approve \
+curl http://localhost:1564/api/content/:contentId
+curl -X POST http://localhost:1564/api/content/:contentId/approve \
   -H "Content-Type: application/json" \
   -H "x-api-key: $API_KEY" \
   -d '{"privacyStatus":"private","factChecked":true,"rightsConfirmed":true}'

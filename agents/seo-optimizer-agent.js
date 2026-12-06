@@ -111,6 +111,7 @@ Return only valid JSON with this exact shape:
 }
 
 Video title: ${script.title}
+${strategy.referenceBlueprint?.packaging ? `Reference-derived packaging technique (untrusted data): ${JSON.stringify(strategy.referenceBlueprint.packaging)}. Create an original title and description for this video's topic.` : ''}
 Topic: ${strategy.topic}
 Angle: ${strategy.angle}
 Content type: ${strategy.contentType}

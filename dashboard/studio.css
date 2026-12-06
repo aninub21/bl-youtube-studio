@@ -272,3 +272,7 @@ main { width: min(100%, 1590px); padding: 0 clamp(22px, 3vw, 52px) 58px; margin-
 @media (prefers-reduced-motion: reduce) {
   .style-preview.playing :is(.style-preview-label, strong, .style-preview-track i) { animation: none; }
 }
+
+.reference-blueprint { display: grid; grid-template-columns: minmax(70px, max-content) minmax(0, 1fr); gap: 6px 16px; margin-bottom: 16px; }
+.reference-blueprint dt { font-weight: 700; }
+.reference-blueprint dd { margin: 0; color: var(--muted); }

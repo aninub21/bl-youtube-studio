@@ -2,7 +2,7 @@ FROM node:20-bookworm-slim
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3456 \
+    PORT=1564 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 WORKDIR /app
@@ -23,7 +23,7 @@ COPY . .
 
 RUN mkdir -p /app/data /app/config /app/logs /app/uploads /app/temp
 
-EXPOSE 3456
+EXPOSE 1564
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://127.0.0.1:${PORT}/health || exit 1

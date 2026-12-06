@@ -3,6 +3,7 @@ const EDITING_PRESETS = [
   ['education', 'Education', 'Visual explainer', 'Why habits are hard to break', '01 / KEY IDEA', '#ffe882', '#342941', 'fade', 0.45, 'clean-bottom', 'warm', 'Use clean diagrams, focused examples and chapter cards.'],
   ['finance', 'Finance & Business', 'Market briefing', 'Where the monthly budget goes', '01 / BREAKDOWN', '#82f5bc', '#153a32', 'wipeleft', 0.4, 'clean-bottom', 'focused', 'Use legible comparisons and restrained callouts. Chart only sourced numbers.'],
   ['documentary', 'History & Documentary', 'Archive story', 'The city beneath the city', 'CHAPTER ONE', '#f5c184', '#38291e', 'dissolve', 0.65, 'clean-bottom', 'tense', 'Use slow archival pans, contextual dates and chapter markers.'],
+  ['investigative', 'Indian History & True Crime', 'Investigative documentary', 'The artefact that crossed three borders', 'CASE FILE', '#ebba77', '#31241d', 'dissolve', 0.65, 'clean-bottom', 'tense', 'Use cinematic period reconstructions, evidence close-ups, geography context and dated chapters. Keep camera movement slow and deliberate.'],
   ['science', 'Science & Space', 'Discovery film', 'Inside a solar storm', '01 / DISCOVERY', '#d0b0ff', '#252e52', 'smoothleft', 0.55, 'clean-bottom', 'focused', 'Use labeled diagrams and a clear sense of scale.'],
   ['gaming', 'Gaming & Esports', 'Highlight reel', 'One round to turn it around', 'HIGHLIGHT', '#d7ff63', '#243729', 'slideup', 0.2, 'kinetic-pop', 'tense', 'Lead with action, cut on changes, and emphasize pivots with short cues.'],
   ['lifestyle', 'Lifestyle & Vlogs', 'Day-in-the-life journal', 'A slower morning routine', 'MORNING', '#ffd29d', '#4b332b', 'fade', 0.6, 'clean-bottom', 'warm', 'Use warm frames, gentle reveals and unobtrusive captions.'],
@@ -15,6 +16,7 @@ const EDITING_PRESETS = [
   ({ id, niche, name, example, exampleLabel, accent, background, transition, fade, caption, bed, direction }));
 
 const NICHE_SIGNALS = {
+  investigative: /\b(heist|true crime|smuggling|artefact theft|artifact theft|murder investigation|cold case)\b/i,
   tech: /\b(ai|tech|software|automation|app|coding|developer)\b/i,
   finance: /\b(finance|business|budget|market|investing|stocks|money)\b/i,
   documentary: /\b(history|historical|archive|documentary|ancient)\b/i,

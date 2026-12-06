@@ -8,7 +8,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: PORT
-        value: 3456
+        value: 1564
       - key: API_KEY
         generateValue: true
       - key: VIDEO_PROVIDER

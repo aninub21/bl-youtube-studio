@@ -4,6 +4,8 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs').promises;
 const { AsyncLocalStorage } = require('async_hooks');
+const { once } = require('node:events');
+const { createServer } = require('node:http');
 const { Logger } = require('./utils/logger');
 const { Database } = require('./database/db');
 const { CredentialManager } = require('./utils/credential-manager');
@@ -32,9 +34,9 @@ const { listRecipes, applyRecipeToGeneration } = require('./utils/channel-recipe
 const { listCaptionStyles, isValidCaptionStyle } = require('./utils/kinetic-captions-service');
 const { EDITING_PRESETS, getEditingPreset, resolveEditingPreset } = require('./utils/editing-presets');
 const { LANGUAGES, productionOptions } = require('./utils/bl-production-options');
-const { VideoBreakdownService } = require('./utils/video-breakdown-service');
+const { VideoBreakdownService, normalizeReferenceBlueprint } = require('./utils/video-breakdown-service');
 const { DailyChannelAudit } = require('./utils/daily-channel-audit');
-const { SourceIngestService } = require('./utils/source-ingest-service');
+const { SourceIngestService, assertSafePublicUrl } = require('./utils/source-ingest-service');
 const { ExportPackService } = require('./utils/export-pack-service');
 const { RunReceiptService } = require('./utils/run-receipt-service');
 const { FeedSimulatorService } = require('./utils/feed-simulator-service');
@@ -554,6 +556,13 @@ class YouTubeAutomationAgent {
         }
         value.strategyContext[key] = body.strategyContext[key].trim();
       }
+      if (body.strategyContext.referenceBlueprint !== undefined) {
+        try {
+          value.strategyContext.referenceBlueprint = normalizeReferenceBlueprint(body.strategyContext.referenceBlueprint);
+        } catch (error) {
+          return { valid: false, status: 400, error: error.message };
+        }
+      }
     }
 
     const language = body.language || value.strategyContext?.language;
@@ -565,7 +574,7 @@ class YouTubeAutomationAgent {
       return { valid: false, status: 400, error: 'Invalid host mode' };
     }
 
-    const editStyle = body.editStyle ?? value.strategyContext?.editStyle;
+    const editStyle = body.editStyle ?? value.strategyContext?.editStyle ?? value.strategyContext?.referenceBlueprint?.editStyle;
     if (editStyle !== undefined && editStyle !== '' && editStyle !== 'auto' && !getEditingPreset(editStyle)) {
       return { valid: false, status: 400, error: 'Unknown editing preset' };
     }
@@ -758,17 +767,19 @@ class YouTubeAutomationAgent {
         res.json({ report: await audit.run() });
       } catch (error) { res.status(500).json({ error: error.message }); }
     });
-    this.app.post('/api/bl/breakdown', this.requireAPIKey(),
-      express.raw({ type: ['video/*', 'application/octet-stream'], limit: '128mb' }),
-      async (req, res) => {
-        try {
-          const service = new VideoBreakdownService(this.radar?.getYouTubeClient(), this.agents.strategy?.aiTextService);
-          const evidence = Buffer.isBuffer(req.body)
-            ? await service.inspectUpload(req.body)
-            : await service.inspectYouTube(req.body?.url, req.body?.transcript);
-          res.json(await service.report(evidence));
-        } catch (error) { res.status(error.status || 400).json({ error: error.message }); }
-      });
+    this.app.post('/api/bl/breakdown', this.requireAPIKey(), async (req, res) => {
+      try {
+        const service = new VideoBreakdownService(this.radar?.getYouTubeClient(), this.agents.strategy?.aiTextService);
+        const evidence = req.is('video/*', 'application/octet-stream')
+          ? await service.inspectUpload(req, req.get('content-length'))
+          : await service.inspectYouTube(req.body?.url, req.body?.transcript);
+        res.json(await service.report(evidence));
+      } catch (error) {
+        if (req.aborted) return;
+        if (error.status === 413) res.set('Connection', 'close');
+        res.status(error.status || 400).json({ error: error.message });
+      }
+    });
 
     // Manual content generation
     this.app.post('/generate', this.requireAPIKey(), async (req, res) => {
@@ -2165,6 +2176,7 @@ class YouTubeAutomationAgent {
       generated.requestedLength = lengthLabels[length] || lengthLabels.medium;
       generated.angle = strategyContext.angle || generated.angle;
       generated.planRationale = strategyContext.rationale || null;
+      generated.referenceBlueprint = strategyContext.referenceBlueprint || null;
       generated.targetAudience = strategyContext.audience || profile.target_audience || generated.targetAudience;
       generated.brandVoice = profile.brand_voice || null;
       const editing = resolveEditingPreset(production.editStyle,
@@ -2178,6 +2190,16 @@ class YouTubeAutomationAgent {
       generated.researchSources = Array.isArray(strategyContext.researchSources)
         ? strategyContext.researchSources
         : [];
+      if (editing?.id === 'investigative' && strategyContext.sourceUrl && strategyContext.sourceSummary && !generated.researchSources.length) {
+        const source = assertSafePublicUrl(strategyContext.sourceUrl);
+        generated.researchSources = [{
+          url: source.href,
+          title: strategyContext.sourceTitle || source.hostname,
+          sourceType: 'article',
+          publisher: source.hostname,
+          excerpt: strategyContext.sourceSummary
+        }];
+      }
       return generated;
     });
     this.logger.info(`Strategy generated: ${strategy.topic}`);
@@ -2555,32 +2577,51 @@ class YouTubeAutomationAgent {
       process.exit(1);
     }
     
-    const PORT = process.env.PORT || 3456;
+    const firstPort = Number(process.env.PORT || 1564);
+    if (!Number.isInteger(firstPort) || firstPort < 0 || firstPort > 65535) {
+      throw new RangeError('PORT must be an integer between 0 and 65535');
+    }
     // Loopback by default: mutating routes are open whenever API_KEY is unset,
     // so the dashboard must not be reachable from the network unless asked.
     const HOST = process.env.HOST || '127.0.0.1';
     this.listenHost = HOST;
-    this.app.listen(PORT, HOST, () => {
-      console.log(chalk.green(`\n✅ YouTube Automation Agent running on ${HOST}:${PORT}`));
-      if (!isLoopbackHost(HOST) && !process.env.API_KEY) {
-        console.log(chalk.yellow(`⚠️  HOST=${HOST} exposes the dashboard to your network without API_KEY. Set API_KEY in .env to protect generation, approval, and publishing routes.`));
+    // Large reference uploads may take longer than Node's default request timeout.
+    const server = createServer({ requestTimeout: 2 * 60 * 60 * 1000 }, this.app);
+    let port = firstPort;
+    for (;;) {
+      server.listen(port, HOST);
+      try {
+        await once(server, 'listening');
+        break;
+      } catch (error) {
+        if (error.code !== 'EADDRINUSE' || !port || port === 65535) throw error;
+        port += 1;
       }
-      console.log(chalk.gray('─'.repeat(50)));
-      console.log(chalk.white('📊 Dashboard: ') + chalk.cyan(`http://localhost:${PORT}`));
-      console.log(chalk.white('🔧 API Health: ') + chalk.cyan(`http://localhost:${PORT}/health`));
-      console.log(chalk.white('📅 Schedule: ') + chalk.cyan(`http://localhost:${PORT}/schedule`));
-      console.log(chalk.white('📈 Analytics: ') + chalk.cyan(`http://localhost:${PORT}/analytics`));
-      console.log(chalk.gray('─'.repeat(50)));
-      if (this.demoMode) {
-        console.log(chalk.magenta('\n🧪 Interactive Demo Sandbox active — isolated temp database; YouTube publishing is disabled.'));
-      } else if (this.setupRequired) {
-        console.log(chalk.yellow('\n⚙️  Setup is required. The dashboard is available; run npm run walkthrough to enable generation (or npm run demo to explore).'));
-      } else if (this.localOnlyMode) {
-        console.log(chalk.cyan('\n🎬 Local Studio mode active — create real MP4s, Shorts, Export Packs, and Dubs locally without YouTube OAuth.'));
-      } else {
-        console.log(chalk.yellow('\n🤖 Automation is active. Approved content will be published on schedule.'));
-      }
-    });
+    }
+    port = server.address().port;
+    if (firstPort && port !== firstPort) {
+      this.logger.info(`Port ${firstPort} was busy. Using port ${port}.`);
+    }
+    console.log(chalk.green(`\n✅ YouTube Automation Agent running on ${HOST}:${port}`));
+    if (!isLoopbackHost(HOST) && !process.env.API_KEY) {
+      console.log(chalk.yellow(`⚠️  HOST=${HOST} exposes the dashboard to your network without API_KEY. Set API_KEY in .env to protect generation, approval, and publishing routes.`));
+    }
+    console.log(chalk.gray('─'.repeat(50)));
+    console.log(chalk.white('📊 Dashboard: ') + chalk.cyan(`http://localhost:${port}`));
+    console.log(chalk.white('🔧 API Health: ') + chalk.cyan(`http://localhost:${port}/health`));
+    console.log(chalk.white('📅 Schedule: ') + chalk.cyan(`http://localhost:${port}/schedule`));
+    console.log(chalk.white('📈 Analytics: ') + chalk.cyan(`http://localhost:${port}/analytics`));
+    console.log(chalk.gray('─'.repeat(50)));
+    if (this.demoMode) {
+      console.log(chalk.magenta('\n🧪 Interactive Demo Sandbox active — isolated temp database; YouTube publishing is disabled.'));
+    } else if (this.setupRequired) {
+      console.log(chalk.yellow('\n⚙️  Setup is required. The dashboard is available; run npm run walkthrough to enable generation (or npm run demo to explore).'));
+    } else if (this.localOnlyMode) {
+      console.log(chalk.cyan('\n🎬 Local Studio mode active — create real MP4s, Shorts, Export Packs, and Dubs locally without YouTube OAuth.'));
+    } else {
+      console.log(chalk.yellow('\n🤖 Automation is active. Approved content will be published on schedule.'));
+    }
+    return server;
   }
 }
 

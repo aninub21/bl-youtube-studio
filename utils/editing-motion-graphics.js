@@ -34,7 +34,7 @@ function getEditingTimeline(script) {
   const sections = script.mainContent?.sections || [];
   return [
     { title: script.title, text: [script.hook?.text, intro.greeting, intro.topicIntro, intro.valueProposition, intro.credibility].filter(Boolean).join(' ') },
-    ...sections.map(section => ({ title: section.title, text: [section.title, sceneText(section)].filter(Boolean).join('. ') })),
+    ...sections.map(section => ({ title: section.title, treatment: section.treatment, text: [section.title, sceneText(section)].filter(Boolean).join('. ') })),
     { text: [...(close.recap || []), close.finalThought, cta.subscribe, cta.like, cta.comment].filter(Boolean).join(' ') }
   ].map(scene => ({ ...scene, duration: Math.max(1, String(scene.text).trim().split(/\s+/).length) }));
 }
@@ -50,6 +50,12 @@ function buildMotionGraphics(preset, timeline, duration) {
   const total = timeline.reduce((sum, scene) => sum + scene.duration, 0);
   let start = 0;
   const events = [];
+  const investigative = preset.id === 'investigative';
+  const cards = { timeline: 'TIMELINE', evidence: 'EVIDENCE', reconstruction: 'ILLUSTRATIVE RECONSTRUCTION', context: 'CONTEXT' };
+  if (investigative) {
+    events.push(`Dialogue: 4,0:00:00.00,${assTime(duration)},Heading,,0,0,0,,` +
+      String.raw`{\an9\pos(1240,38)\fs14\bord2\shad1}ILLUSTRATIVE VISUALS`);
+  }
   const xOffset = preset.transition.endsWith('right') ? 105 : preset.transition.endsWith('left') ? -105 : 0;
   const yOffset = preset.transition.endsWith('down') ? -36 : preset.transition.endsWith('up') ? 36 : 0;
   for (const [index, scene] of timeline.entries()) {
@@ -62,6 +68,11 @@ function buildMotionGraphics(preset, timeline, duration) {
         String.raw`{\an7\move(${x + xOffset},${y + yOffset},${x},${y},0,320)\fad(130,220)\1c&H${bgr(color)}&\p1}${drawing}{\p0}`;
       events.push(graphic(0, 42, 34, preset.background, 'm 0 0 l 780 0 780 92 0 92'));
       events.push(graphic(1, 42, 34, preset.accent, 'm 0 0 l 8 0 8 92 0 92'));
+      if (investigative) {
+        const kind = Object.hasOwn(cards, scene.treatment) ? cards[scene.treatment] : 'CASE FILE';
+        events.push(line.replace('Dialogue: 0', 'Dialogue: 3') +
+          String.raw`{\pos(68,92)\fs18\fad(130,220)\1c&H${bgr(preset.accent)}&}${kind}`);
+      }
       events.push(line.replace('Dialogue: 0', 'Dialogue: 2') +
         String.raw`{\move(${68 + xOffset},${49 + yOffset},68,49,0,320)\fad(130,220)}${title}`);
     }

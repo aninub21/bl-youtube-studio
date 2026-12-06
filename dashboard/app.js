@@ -8,6 +8,7 @@ const ui = {
   engagementVideoId: null,
   engagementDetail: null,
   ingestedContext: null,
+  referenceDraft: null,
   feedTheme: 'dark',
   feedLayout: 'desktop',
   activeExportTab: 'tiktok',
@@ -1028,6 +1029,7 @@ function renderPortfolio(portfolio = {}, currentId = 'default', system = {}) {
 
 async function switchWorkspace(nextId) {
   if (!nextId) return;
+  if (ui.workspaceId !== nextId) clearReferenceDraft();
   ui.workspaceId = nextId;
   sessionStorage.setItem('yaa_workspace_id', nextId);
   try {
@@ -1971,7 +1973,8 @@ $('#resume-operator-run').addEventListener('click', async event => {
 
 $('#generate-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const values = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
   const payload = {
     topic: values.topic.trim() || null,
     style: values.style || null,
@@ -1981,13 +1984,18 @@ $('#generate-form').addEventListener('submit', async event => {
     editStyle: values.editStyle || undefined,
     recipeId: values.recipeId || undefined,
     language: values.language || undefined,
-    strategyContext: { ...ui.ingestedContext, ...(values.hostMode ? { hostMode: values.hostMode } : {}) }
+    strategyContext: {
+      ...ui.ingestedContext,
+      ...(ui.referenceDraft ? { referenceBlueprint: ui.referenceDraft } : {}),
+      ...(values.hostMode ? { hostMode: values.hostMode } : {})
+    }
   };
   try {
     await mutate('/generate', 'POST', payload, 'Generation job started.');
     $('#generate-dialog').close();
-    event.currentTarget.reset();
+    form.reset();
     ui.ingestedContext = null;
+    clearReferenceDraft();
     $('#ingest-preview')?.classList.add('hidden');
   } catch (_error) { /* toast already shown */ }
 });
@@ -2525,11 +2533,20 @@ $('#style-library').addEventListener('click', async event => {
   if ($('#generate-button').disabled) {
     switchView('settings');
     $('#bl-production-form [name="editStyle"]').value = button.dataset.chooseEditingStyle;
+    if (button.dataset.chooseEditingStyle === 'investigative') {
+      $('#bl-production-form [name="language"]').value = 'hinglish';
+    }
     $('#bl-production-form [name="editStyle"]').focus();
     return;
   }
   $('#generate-button').click();
-  $('#generate-form [name="editStyle"]').value = button.dataset.chooseEditingStyle;
+  const form = $('#generate-form');
+  form.elements.editStyle.value = button.dataset.chooseEditingStyle;
+  if (button.dataset.chooseEditingStyle === 'investigative') {
+    form.elements.language.value = 'hinglish';
+    form.elements.style.value = 'story';
+    form.elements.length.value = 'long';
+  }
   updateEditingHint();
 });
 void loadEditingPresets();
@@ -2549,26 +2566,78 @@ function printBlResult(selector, result) {
   output.classList.remove('hidden');
 }
 
+function clearReferenceDraft() {
+  ui.referenceDraft = null;
+  $('#reference-draft-note').classList.add('hidden');
+}
+
+$('#generate-dialog').addEventListener('close', clearReferenceDraft);
+
+async function openOriginalVersion(blueprint) {
+  await loadEditingPresets();
+  const form = $('#generate-form');
+  form.reset();
+  ui.ingestedContext = null;
+  $('#ingest-preview').classList.add('hidden');
+  ui.referenceDraft = blueprint;
+  form.elements.topic.value = blueprint.topic || '';
+  form.elements.style.value = blueprint.format || 'explainer';
+  form.elements.length.value = blueprint.length || 'medium';
+  form.elements.editStyle.value = blueprint.editStyle || 'auto';
+  if (blueprint.editStyle === 'investigative') form.elements.language.value = 'hinglish';
+  updateEditingHint();
+  const note = $('#reference-draft-note');
+  note.textContent = ui.state?.system?.setupRequired
+    ? 'Reference blueprint attached. Connect an AI provider in setup before starting generation.'
+    : 'Reference blueprint attached. Leave the topic blank for AI selection, or enter your own.';
+  note.classList.remove('hidden');
+  $('#generate-dialog').showModal();
+  form.elements.topic.focus();
+}
+
 $('#bl-breakdown-form').addEventListener('submit', async event => {
   event.preventDefault();
+  const workspace = ui.workspaceId;
   const { url, file, transcript } = Object.fromEntries(new FormData(event.currentTarget));
   const uploading = file?.size > 0;
-  printBlResult('#bl-breakdown-output', 'Analyzing reference…');
+  if (file?.size > 5_000_000_000) {
+    return printBlResult('#bl-breakdown-output', 'Video upload must be 5 GB or less.');
+  }
+  printBlResult('#bl-breakdown-output', uploading ? 'Uploading and analyzing video…' : 'Analyzing reference…');
   try {
     const result = await api('/api/bl/breakdown', uploading ? {
       method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }
     } : { method: 'POST', body: JSON.stringify({ url, transcript }) });
+    if (ui.workspaceId !== workspace) return;
     const output = $('#bl-breakdown-output');
     const evidence = result.evidence || {};
     const heading = evidence.title || (evidence.source === 'upload' ? 'Uploaded video' : 'Reference video');
+    const blueprint = result.blueprint;
+    const patternRows = blueprint ? Object.entries({
+      Hook: blueprint.hook, Pacing: blueprint.pacing, Structure: blueprint.structure,
+      Visuals: blueprint.visuals, Sound: blueprint.audio, Packaging: blueprint.packaging
+    }).filter(([, value]) => value) : [];
     output.innerHTML = `
       <h3>${escapeHTML(heading)}</h3>
       <p class="report-meta">${escapeHTML(evidence.source === 'upload' ? 'Local file analysis' : 'YouTube source')} ·
         ${evidence.transcriptAvailable ? 'Transcript available' : 'No transcript'}</p>
       <pre>${escapeHTML(result.analysis || 'Media evidence is available below. Connect an AI text provider for a written breakdown.')}</pre>
-      <details><summary>Source evidence</summary><pre>${escapeHTML(JSON.stringify(evidence, null, 2))}</pre></details>`;
-
-  } catch (error) { printBlResult('#bl-breakdown-output', error.message); }
+      <details><summary>Source evidence</summary><pre>${escapeHTML(JSON.stringify(evidence, null, 2))}</pre></details>
+      ${blueprint ? `
+        <h3>Blueprint for an original video</h3>
+        ${blueprint.topic ? `<p><strong>Suggested topic:</strong> ${escapeHTML(blueprint.topic)}</p>` : ''}
+        ${patternRows.length ? `<dl class="reference-blueprint">${patternRows.map(([key, value]) =>
+          `<dt>${key}</dt><dd>${escapeHTML(value)}</dd>`).join('')}</dl>` : ''}
+        <button type="button" class="button primary" id="create-original-from-reference">Create original version</button>` : ''}`;
+    if (blueprint) {
+      $('#create-original-from-reference').addEventListener('click', () => {
+        if (ui.workspaceId !== workspace) return showToast('Analyze the reference again in this workspace.', 'error');
+        return openOriginalVersion(blueprint);
+      });
+    }
+  } catch (error) {
+    if (ui.workspaceId === workspace) printBlResult('#bl-breakdown-output', error.message);
+  }
 });
 
 async function loadBlAudit(method) {

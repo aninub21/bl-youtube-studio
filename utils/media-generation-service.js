@@ -62,7 +62,9 @@ class MediaGenerationService {
     const editing = getEditingPreset(script.metadata?.strategy?.production?.editStyle);
     return prompts.slice(0, maxScenes).map((scene, index) => ({
       ...scene,
-      prompt: [scene.prompt, editing?.direction, script.host && `Feature the same original visual host: ${script.host}`].filter(Boolean).join(' '),
+      prompt: [scene.prompt, editing?.direction, script.metadata?.strategy?.referenceBlueprint?.visuals &&
+        `Make original visuals using only this general stylistic guidance: ${JSON.stringify(script.metadata.strategy.referenceBlueprint.visuals)}`,
+        script.host && `Feature the same original visual host: ${script.host}`].filter(Boolean).join(' '),
       index,
       duration: clipDuration,
       firstFrame: visualAssets[index % Math.max(1, visualAssets.length)] || null,

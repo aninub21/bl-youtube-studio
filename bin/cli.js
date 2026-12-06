@@ -129,7 +129,7 @@ async function runCreate({ args, flags }) {
     const bundle = await agent.db.getProductionBundle(completed.productionId);
     console.log(chalk.white(`  Title: ${bundle?.seo?.title || bundle?.script?.title || 'Untitled'}`));
     console.log(chalk.white(`  Video: ${bundle?.assets?.finalVideo?.path || 'Not produced'}`));
-    console.log(chalk.gray(`  Review in dashboard: npm start → http://localhost:${process.env.PORT || 3456}`));
+    console.log(chalk.gray(`  Review in dashboard: run npm start and open the printed URL`));
   }
   await agent.db?.close().catch(() => {});
 }

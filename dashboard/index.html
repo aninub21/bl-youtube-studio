@@ -347,7 +347,7 @@
           <form id="bl-breakdown-form">
             <div class="form-grid">
               <label><span>Public YouTube URL</span><input name="url" type="url"></label>
-              <label><span>Or upload a video up to 128 MB</span><input name="file" type="file" accept="video/*"></label>
+              <label><span>Or upload a video up to 5 GB</span><input name="file" type="file" accept="video/*"></label>
               <label class="full-row"><span>Optional YouTube transcript</span><textarea name="transcript" maxlength="18000" rows="2"></textarea></label>
             </div>
             <button type="submit" class="button primary">Analyze reference</button>
@@ -429,6 +429,7 @@
         <button id="ingest-url-button" type="button" class="button secondary small">Ingest URL</button>
       </div>
       <div id="ingest-preview" class="ingest-preview hidden"></div>
+      <div id="reference-draft-note" class="ingest-preview hidden" aria-live="polite"></div>
       <label><span>Topic <small>optional—leave blank for agent selection</small></span><input name="topic" maxlength="200" placeholder="How small teams can automate repetitive work"></label>
       <div class="form-grid two">
         <label><span>Format</span><select name="style"><option value="explainer">Explainer</option><option value="tutorial">Tutorial</option><option value="list">List</option><option value="review">Review</option><option value="story">Story</option></select></label>

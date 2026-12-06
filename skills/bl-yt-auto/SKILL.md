@@ -45,3 +45,4 @@ Add to your MCP client config (Claude Code, Cursor, Antigravity):
 - Use Reference analysis in BL Studio for a YouTube URL or uploaded file. URL evidence depends on public metadata and available captions. Local video analysis measures scene changes, silence and loudness and reads embedded caption tracks where decodable.
 - Growth audit in BL Studio shows the latest report. The scheduled run uses the workspace's measured performance to request same-niche breakout examples and grounded experiment suggestions when warranted.
 - Open Editing styles in BL Studio to preview motion and caption treatments by niche. For a CLI job, add `--edit-style auto` to match the topic or choose a specific ID such as `food`, `tech` or `documentary`.
+- After a Reference analysis, choose **Create original version** to open a generation draft using the reusable blueprint. Supply a new topic or use the suggested angle. The reference is format guidance; source the new script independently.

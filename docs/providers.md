@@ -69,7 +69,7 @@ GEMINI_API_KEY=...
 # VIDEO_MAX_GENERATED_SECONDS=60
 
 # App
-PORT=3456
+PORT=1564
 # HOST=127.0.0.1             # default: this machine only
 # API_KEY=some-long-random-string
 CHANNEL_NAME=Your Channel Name

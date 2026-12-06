@@ -2176,18 +2176,26 @@ class SystemTest {
       // #66: the dashboard listens on loopback unless HOST says otherwise.
       const server = new YouTubeAutomationAgent();
       server.initialize = async () => true;
-      let listenArgs = null;
-      server.app = { listen: (port, host, callback) => { listenArgs = { port, host }; if (callback) callback(); } };
+      const previousPort = process.env.PORT;
       const quietLog = console.log;
+      const listeners = [];
+      process.env.PORT = '0';
       console.log = () => {};
       try {
-        await server.start();
-        if (listenArgs?.host !== '127.0.0.1') throw new Error(`Dashboard server bound to ${listenArgs?.host} instead of loopback by default`);
+        const local = await server.start();
+        listeners.push(local);
+        if (local.address().address !== '127.0.0.1') {
+          throw new Error(`Dashboard server bound to ${local.address().address} instead of loopback by default`);
+        }
         process.env.HOST = '0.0.0.0';
-        await server.start();
-        if (listenArgs?.host !== '0.0.0.0') throw new Error('HOST did not override the dashboard bind address');
+        const network = await server.start();
+        listeners.push(network);
+        if (network.address().address !== '0.0.0.0') throw new Error('HOST did not override the dashboard bind address');
       } finally {
+        await Promise.all(listeners.map(listener => new Promise(resolve => listener.close(resolve))));
         console.log = quietLog;
+        if (previousPort === undefined) delete process.env.PORT;
+        else process.env.PORT = previousPort;
         delete process.env.HOST;
       }
 

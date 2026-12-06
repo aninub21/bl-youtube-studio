@@ -1,3 +1,4 @@
+const { runFFmpeg } = require('../utils/ffmpeg');
 const { getEditingPreset } = require('../utils/editing-presets');
 const path = require('path');
 const fs = require('fs').promises;
@@ -444,7 +445,9 @@ class ProductionManagementAgent {
       const ttsText = await fs.readFile(productionData.assets.script.ttsPath, 'utf8');
       
       // Generate audio using AI TTS and retain the provider evidence returned by the generator.
-      const generatedPath = await this.aiVideoGenerator.generateTTSAudio(ttsText, audioPath);
+      const generatedPath = productionData.script.metadata?.strategy?.production?.editStyle === 'investigative'
+        ? await this.generateDocumentaryNarration(ttsText, audioPath)
+        : await this.aiVideoGenerator.generateTTSAudio(ttsText, audioPath);
       const evidence = this.aiVideoGenerator.lastNarrationResult || {};
       const usable = await this.aiVideoGenerator.isUsableAudioFile(generatedPath);
 
@@ -470,6 +473,58 @@ class ProductionManagementAgent {
     } catch (error) {
       this.logger.error('AI audio generation failed:', error);
       return await this.simulateAudioGeneration(productionData, error);
+    }
+  }
+
+  async generateDocumentaryNarration(text, audioPath) {
+    // Keep long scripts within the narration providers' per-request input limits.
+    const parts = [];
+    let part = '';
+    for (const word of text.trim().split(/\s+/)) {
+      if (part && part.length + word.length + 1 > 1450) {
+        parts.push(part);
+        part = '';
+      }
+      part += part ? ` ${word}` : word;
+    }
+    if (part) parts.push(part);
+    if (parts.length <= 1) return this.aiVideoGenerator.generateTTSAudio(text, audioPath);
+
+    const dir = await fs.mkdtemp(path.join(path.dirname(audioPath), 'narration-'));
+    try {
+      const inputs = [];
+      const segmentEvidence = [];
+      for (const [index, section] of parts.entries()) {
+        const file = await this.aiVideoGenerator.generateTTSAudio(section, path.join(dir, `${index}.mp3`));
+        if (!await this.aiVideoGenerator.isUsableAudioFile(file)) throw new Error(`Narration failed on segment ${index + 1}`);
+        inputs.push(file);
+        const evidence = this.aiVideoGenerator.lastNarrationResult || {};
+        segmentEvidence.push({ provider: evidence.provider, model: evidence.model, cost: evidence.cost });
+      }
+      const normalize = inputs.map((_, index) => `[${index}:a]aresample=48000,aformat=channel_layouts=mono[a${index}]`);
+      const tracks = inputs.map((_, index) => `[a${index}]`).join('');
+      await runFFmpeg(['-y', ...inputs.flatMap(file => ['-i', file]), '-filter_complex',
+        `${normalize.join(';')};${tracks}concat=n=${inputs.length}:v=0:a=1[out]`, '-map', '[out]', '-c:a', 'libmp3lame', audioPath]);
+      const providers = [...new Set(segmentEvidence.map(segment => segment.provider).filter(Boolean))];
+      const models = [...new Set(segmentEvidence.map(segment => segment.model).filter(Boolean))];
+      const costs = segmentEvidence.map(segment => segment.cost);
+      const currencies = [...new Set(costs.map(cost => cost?.currency).filter(Boolean))];
+      const knownCost = costs.every(cost => Number.isFinite(cost?.amount)) && currencies.length <= 1;
+      const provider = providers.length > 1 ? 'mixed' : providers[0] || null;
+      this.aiVideoGenerator.lastNarrationResult = {
+        status: 'ready', path: audioPath, provider, model: models.join(', ') || null,
+        generatedAt: new Date().toISOString(), simulated: false,
+        cost: {
+          provider,
+          amount: knownCost ? costs.reduce((total, cost) => total + cost.amount, 0) : null,
+          currency: knownCost ? currencies[0] || null : null,
+          invoiceRequired: !knownCost || costs.some(cost => cost.invoiceRequired),
+          segments: segmentEvidence
+        }
+      };
+      return audioPath;
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
     }
   }
 
@@ -680,6 +735,8 @@ class ProductionManagementAgent {
 
   // Helper method to create visual prompts from script content
   createVisualPromptsFromScript(script) {
+    const editing = getEditingPreset(script.metadata?.strategy?.production?.editStyle);
+    const investigative = editing?.id === 'investigative';
     const prompts = [];
     
     // Title prompt
@@ -689,7 +746,14 @@ class ProductionManagementAgent {
     if (script.mainContent && script.mainContent.sections) {
       script.mainContent.sections.forEach(section => {
         if (section.title) {
-          prompts.push(`${section.title}, relevant explanatory visual`);
+          const cues = {
+            timeline: 'original period environment, chronological visual context, no fabricated dates on screen',
+            evidence: 'illustrative macro shots of generic objects and document textures, no fabricated readable records',
+            reconstruction: 'cinematic 3D-style reconstruction, period-appropriate environment, generic non-identifiable figures',
+            context: 'cinematic establishing views and relevant period detail'
+          };
+          const treatment = investigative ? cues[section.treatment] || cues.context : 'relevant explanatory visual';
+          prompts.push(`${section.title}, ${treatment}`);
         }
       });
     }
@@ -699,10 +763,11 @@ class ProductionManagementAgent {
       prompts.push(`${script.title || 'Video topic'}, supporting explanatory visual`);
     }
     
-    const editing = getEditingPreset(script.metadata?.strategy?.production?.editStyle);
-    return prompts.slice(0, 5).map(prompt => [
-      prompt, editing?.direction, script.host && `Feature the same original visual host: ${script.host}`
-    ].filter(Boolean).join('. ')); // Limit to 5 for cost control
+    return prompts.slice(0, investigative ? 9 : 5).map(prompt => [
+      prompt, editing?.direction, script.metadata?.strategy?.referenceBlueprint?.visuals &&
+        `Make original visuals using only this general stylistic guidance: ${JSON.stringify(script.metadata.strategy.referenceBlueprint.visuals)}`,
+      script.host && `Feature the same original visual host: ${script.host}`
+    ].filter(Boolean).join('. '));
   }
 
   // Fallback simulation methods

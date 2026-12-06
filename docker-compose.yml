@@ -6,10 +6,10 @@ services:
     ports:
       # Bound to host loopback by default so Docker iptables cannot expose unauthenticated routes on a VPS/LAN.
       # If you change BIND_HOST=0.0.0.0, set API_KEY and ALLOW_UNAUTHENTICATED_NETWORK=0.
-      - "${BIND_HOST:-127.0.0.1}:${PORT:-3456}:3456"
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-1564}:1564"
     environment:
       - HOST=0.0.0.0
-      - PORT=3456
+      - PORT=1564
       - API_KEY=${API_KEY:-}
       - ALLOW_UNAUTHENTICATED_NETWORK=${ALLOW_UNAUTHENTICATED_NETWORK:-1}
       - DEMO_MODE=${DEMO_MODE:-0}

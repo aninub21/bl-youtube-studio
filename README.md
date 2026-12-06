@@ -73,7 +73,7 @@ npm install
 npm run demo
 ```
 
-Opens `http://localhost:3456` on an isolated temporary sandbox database so you can click through the Multi-Channel Command Center, Review Studio, Outlier Radar, YouTube Feed Simulator, Run Receipts, Multi-Platform Export Packs, and Localization & Dubbing Studio immediately (publishing is disabled in demo mode).
+Opens `http://localhost:1564` on an isolated temporary sandbox database so you can click through the Multi-Channel Command Center, Review Studio, Outlier Radar, YouTube Feed Simulator, Run Receipts, Multi-Platform Export Packs, and Localization & Dubbing Studio immediately (publishing is disabled in demo mode).
 
 ### Option B: Generate real MP4s locally (Step 1 — no Google Cloud Console required)
 
@@ -99,7 +99,7 @@ npx youtube-automation-agent create --from-url https://github.com/darkzOGx/youtu
 docker compose up -d
 ```
 
-Then open `http://localhost:3456`. Videos save locally to `data/videos/`, Shorts to `data/shorts/`, and multi-platform export packs to `data/exports/`. FFmpeg is installed automatically with `npm install` via `ffmpeg-static`.
+Open the dashboard URL printed at startup. It starts at `http://localhost:1564` and tries the next port in order whenever the requested port is in use. Set `PORT` to change the starting port. Videos save locally to `data/videos/`, Shorts to `data/shorts/`, and multi-platform export packs to `data/exports/`. FFmpeg is installed automatically with `npm install` via `ffmpeg-static`.
 
 ### Step 2 (Optional): Connect YouTube for auto-scheduling & analytics
 
@@ -264,12 +264,14 @@ Install the repository skill from `skills/bl-yt-auto/` into your agent client as
 
 The BL Studio sidebar has dedicated Reference analysis and Growth audit views. Channel setup contains production defaults. Channel production defaults start in English with visual hosts off. The script model can pick a generated music bed and timed sound effects. Choose **AI decides** or **Saved character** to use an original recurring visual host.
 
-Reference analysis accepts a public YouTube URL or a local video up to 128 MB. YouTube URLs use public metadata and optional captions (install `yt-dlp` for automatic retrieval or paste a transcript). File analysis uses FFmpeg and ffprobe for up to 15 minutes of scene changes, embedded captions, silence and loudness. Optional Tesseract adds OCR from sampled frames. The report identifies unavailable signals.
+Reference analysis accepts a public YouTube URL or a local video up to 5 GB. YouTube URLs use public metadata and optional captions (install `yt-dlp` for automatic retrieval or paste a transcript). File analysis uses FFmpeg and ffprobe for up to 15 minutes of scene changes, embedded captions, silence and loudness. Optional Tesseract adds OCR from sampled frames. The report identifies unavailable signals. Choose **Create original version** to carry its editing blueprint into a new generation job. Pick your own topic or edit the suggested one. Reference transcripts and claims stay outside the new video’s research sources.
 
 The audit runs with daily analytics and can also run on demand. It uses comparable channel measurements, then searches recent same-niche YouTube results when videos fall behind their baseline or stall between day one and day seven. Recommendations are drafts. Connect the YouTube Data and Analytics APIs and a text provider to enable the complete flow.
 
 ### Niche editing styles
 
-Open **Editing styles** in BL Studio to filter 12 presets by niche and replay motion examples. Pick a preset for one video in **Create video**, or set a channel default in **Channel setup**. **Match the niche** uses the topic and channel profile to pick a preset. From the clone, the same option is available with `node bin/cli.js create "Crispy masala toast" --edit-style food`.
+Open **Editing styles** in BL Studio to filter 13 presets by niche and replay motion examples. Pick a preset for one video in **Create video**, or set a channel default in **Channel setup**. **Match the niche** uses the topic and channel profile to pick a preset. From the clone, the same option is available with `node bin/cli.js create "Crispy masala toast" --edit-style food`.
 
 Presets add visual direction, animated title and chapter overlays, caption treatment and a suggested music bed. The local slideshow renderer also applies preset-specific scene transitions. Caption and chapter timing is estimated from the script and rendered narration duration.
+
+The **Indian History & True Crime · Investigative documentary** preset uses an evidence-led chronology, cinematic illustrative reconstructions, and labeled timeline, evidence and reconstruction cards. Choosing it from the library preselects Hinglish and the long story format for the new video. Use an original topic and provide reporting or records that support the facts. The preset works with the configured visual providers and does not require Blender. From the CLI, select `--edit-style investigative --language hinglish --style story --length long`.
