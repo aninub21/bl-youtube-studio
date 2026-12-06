@@ -1,13 +1,24 @@
-# YouTube Automation Agent
+# BL YouTube Studio
 
-**The open-source AI agent that runs a YouTube channel end to end, with you approving every video before it goes out.**
+**A self-hosted workspace for researching, making, reviewing and publishing YouTube videos.**
 
-It runs one channel—or an isolated portfolio of channels—end to end: spots outlier topics, ingests URLs or GitHub repos, writes scripts, generates narration and visuals, masters real MP4s to `-14 LUFS` broadcast loudness with kinetic captions and motion, dubs into 10 languages, exports multi-platform distribution packs, schedules approved videos, and learns from analytics and comments. It runs on your own machine with your own API keys—or 100% locally with Ollama and local TTS.
+Run one channel or manage several isolated workspaces. Research topics, turn reference videos into editing blueprints, and produce original videos in English, Hinglish and other languages. Review finished videos before scheduling and use analytics to plan the next upload.
 
-[![CI](https://github.com/darkzOGx/youtube-automation-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/darkzOGx/youtube-automation-agent/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js 18.17+](https://img.shields.io/badge/node-18.17%2B-43853d.svg)](package.json)
-[![Releases](https://img.shields.io/github/v/release/darkzOGx/youtube-automation-agent?label=release)](https://github.com/darkzOGx/youtube-automation-agent/releases)
+[Upstream releases](https://github.com/darkzOGx/youtube-automation-agent/releases)
+
+![BL Studio dashboard with the review queue, production jobs and publishing schedule](assets/screenshots/overview.png)
+
+| Editing Styles | Reference Analysis |
+| :-- | :-- |
+| ![Niche editing styles with motion previews](assets/screenshots/styles.png) | ![Reference analysis with an original video blueprint](assets/screenshots/reference.png) |
+
+| Content Review | Channel Strategy |
+| :-- | :-- |
+| ![Video metadata and quality checks in content review](assets/screenshots/review.png) | ![Channel strategy and the autonomous operator's plan](assets/screenshots/operator.png) |
+
+Screenshots use demo data. Regenerate with `npm run docs:screenshots`.
 
 ## What's New
 
@@ -46,14 +57,6 @@ It runs one channel—or an isolated portfolio of channels—end to end: spots o
 
 </details>
 
-![The operator console: videos waiting for your decision, a generation job in progress, and the publishing calendar](assets/screenshots/overview.png)
-
-| ![Content review: quality checks, metadata, and the approve, save, reject, and regenerate actions for one video](assets/screenshots/review.png) | ![Autonomous operator: the channel mandate, the current run, and the editorial plan the agent decided to make](assets/screenshots/operator.png) |
-| :--: | :--: |
-| Content review: quality checks and approval for one video | Autonomous operator: your mandate and the agent's plan |
-
-*Screenshots use sample data so every panel is populated. Regenerate them with `npm run docs:screenshots`.*
-
 ## Why it's different
 
 - **You approve before anything is published.** Finished videos wait for fact review, media-rights confirmation, and your approval. Turning on autonomy doesn't skip those checks.
@@ -67,8 +70,8 @@ It runs one channel—or an isolated portfolio of channels—end to end: spots o
 ### Option A: Explore the interactive dashboard in 5 seconds (zero API keys)
 
 ```bash
-git clone https://github.com/darkzOGx/youtube-automation-agent.git
-cd youtube-automation-agent
+git clone https://github.com/aninub21/bl-youtube-studio.git
+cd bl-youtube-studio
 npm install
 npm run demo
 ```
@@ -80,8 +83,8 @@ Opens `http://localhost:1564` on an isolated temporary sandbox database so you c
 You only need **Node.js 18.17+** and **any one text provider**—including **100% free local Ollama** (`OLLAMA_MODEL=llama3.3`) or free-tier **Google Gemini** (`GEMINI_API_KEY`):
 
 ```bash
-git clone https://github.com/darkzOGx/youtube-automation-agent.git
-cd youtube-automation-agent
+git clone https://github.com/aninub21/bl-youtube-studio.git
+cd bl-youtube-studio
 npm install
 npx playwright install chromium   # renders local motion videos; on Linux add --with-deps
 npm run walkthrough               # pick Gemini, Ollama, OpenAI, etc. — skip YouTube for now!
@@ -229,8 +232,8 @@ Questions and setup help go in [Discussions](https://github.com/darkzOGx/youtube
 See [CONTRIBUTING.md](CONTRIBUTING.md) for ground rules, project structure, and how to add a provider. Short version: one focused concern per PR, no lockfile churn, lint and tests must pass. Issues are for bugs.
 
 ```bash
-git clone <your-fork>
-cd youtube-automation-agent
+git clone <your-fork> bl-youtube-studio
+cd bl-youtube-studio
 npm install
 npm run lint   # CI runs this on every PR
 npm test

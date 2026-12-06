@@ -6,14 +6,16 @@
  *   node scripts/docs/capture-screenshots.js --live
  *
  * Starts the dashboard server from this checkout on a free port, opens it in
- * Playwright Chromium at 1440x900 (dark color scheme), and writes PNGs to
+ * Playwright Chromium at 1440x900 (light color scheme), and writes PNGs to
  * assets/screenshots/:
  *
  *   overview.png   the Overview view
  *   review.png     the content review dialog for the first pipeline item
- *   operator.png   the Autonomous operator view
+ *   operator.png   the channel strategy view
+ *   styles.png     the editing style library
+ *   reference.png  a sample reference-to-original-video blueprint
  *
- * No credentials are needed; the console runs in setup mode without them.
+ * No credentials are needed in sample mode; the server runs in an isolated demo sandbox.
  *
  * Sample mode (the default) injects a small set of example productions, jobs,
  * schedule entries, and activity into the dashboard's in-browser state so the
@@ -66,7 +68,8 @@ async function waitForHealth(baseUrl, timeoutMs = 60000) {
 }
 
 function startServer(port) {
-  const child = spawn(process.execPath, [path.join(ROOT, 'index.js')], {
+  const entry = [path.join(ROOT, 'index.js'), ...(!LIVE ? ['--demo'] : [])];
+  const child = spawn(process.execPath, entry, {
     cwd: ROOT,
     env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', LOG_LEVEL: process.env.LOG_LEVEL || 'warn' },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -93,6 +96,7 @@ function applySampleData() {
   // `ui` is a top-level const in dashboard/app.js, visible to evaluated code
   // through the page's global lexical scope rather than on `window`.
   const state = ui.state;
+  const reviewedSample = state.pipeline.find(item => item.review_status === 'needs_review');
   const now = Date.now();
   const hoursAgo = h => new Date(now - h * 3600e3).toISOString();
   const hoursAhead = h => new Date(now + h * 3600e3).toISOString();
@@ -115,7 +119,8 @@ function applySampleData() {
     initialized: true,
     agents: ['strategy', 'scriptWriter', 'thumbnailDesigner', 'seoOptimizer', 'production', 'publishing', 'analytics']
   };
-  state.profile = { ...state.profile, channel_name: state.profile?.channel_name || 'Futurecraft' };
+  state.profile = { ...state.profile, channel_name: 'Futurecraft' };
+  state.settings = { ...state.settings, bl_production_options: JSON.stringify({ language: 'hinglish' }) };
   state.workspaceId = 'default';
   state.portfolio = {
     activeWorkspaceId: 'default',
@@ -129,7 +134,7 @@ function applySampleData() {
   state.analytics = { ...state.analytics, totalVideos: 9, averagePerformanceScore: 71 };
 
   state.pipeline = [
-    { id: 'p1', title: 'Why most AI automations fail in week two', topic: 'AI workflows', created_at: hoursAgo(5), review_status: 'needs_review', qualityChecks: checks(9), hasThumbnail: false },
+    reviewedSample || { id: 'p1', title: 'Why most AI automations fail in week two', topic: 'AI workflows', created_at: hoursAgo(5), review_status: 'needs_review', qualityChecks: checks(9), hasThumbnail: false },
     { id: 'p2', title: 'The 3 tools that replaced my editor', topic: 'Tool reviews', created_at: hoursAgo(30), review_status: 'needs_attention', qualityChecks: checks(7) },
     { id: 'p3', title: 'A repeatable research system for creators', topic: 'Automation playbooks', created_at: hoursAgo(80), schedule_status: 'scheduled', qualityChecks: checks(10) },
     { id: 'p4', title: 'Stop scripting by hand: a 40-minute workflow', topic: 'AI workflows', created_at: hoursAgo(200), schedule_status: 'published', qualityChecks: checks(10) }
@@ -194,7 +199,29 @@ function applySampleData() {
   };
   const originalApi = api;
   window.api = async (url, ...rest) => {
-    if (typeof url === 'string' && url.startsWith('/api/content/')) return sampleContent;
+    if (url === '/api/content/p1') return sampleContent;
+    if (reviewedSample && url === `/api/content/${encodeURIComponent(reviewedSample.id)}`) {
+      const content = await originalApi(url, ...rest);
+      return {
+        ...content,
+        assetUrls: { ...content.assetUrls, video: null },
+        qualityChecks: (content.qualityChecks || []).map(check => ({ ...check, message: check.message || check.name }))
+      };
+    }
+    if (url === '/api/bl/breakdown') {
+      return {
+        evidence: { title: 'A forgotten archive', source: 'youtube', transcriptAvailable: true, unavailable: ['audio mix'] },
+        analysis: 'The sample opens with a discovery, then follows a chronology through dated chapter cards. The audio mix was unavailable for analysis.',
+        blueprint: {
+          topic: 'How a lost manuscript made its way home', editStyle: 'investigative', format: 'story', length: 'long',
+          hook: 'Open with a verified discovery and the question it raises.',
+          pacing: 'Use slow reveals around each major piece of evidence.',
+          structure: 'Discovery → timeline → evidence → outcome.',
+          visuals: 'Use original illustrative recreations and clearly mark them.',
+          packaging: 'Lead with the central mystery.'
+        }
+      };
+    }
     return originalApi(url, ...rest);
   };
 
@@ -211,7 +238,7 @@ async function settle(page) {
 
 async function save(page, name) {
   const file = path.join(OUT_DIR, name);
-  await page.screenshot({ path: file, type: 'png' });
+  await page.screenshot({ path: file, type: 'png', animations: 'disabled' });
   const sharp = require('sharp');
   const meta = await sharp(file).metadata();
   if (meta.width > VIEWPORT.width || fs.statSync(file).size > MAX_BYTES) {
@@ -240,8 +267,8 @@ async function main() {
     console.log(`Dashboard v${health.version || '?'} up at ${baseUrl} (${health.status}, ${LIVE ? 'live data' : 'sample data'})`);
 
     const { chromium } = require('playwright');
-    browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: VIEWPORT, colorScheme: 'dark', deviceScaleFactor: 1 });
+    browser = await chromium.launch(process.env.BL_SCREENSHOT_BROWSER ? { executablePath: process.env.BL_SCREENSHOT_BROWSER } : {});
+    const page = await browser.newPage({ viewport: VIEWPORT, colorScheme: 'light', reducedMotion: 'reduce', deviceScaleFactor: 1 });
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await settle(page);
 
@@ -253,6 +280,17 @@ async function main() {
 
     await save(page, 'overview.png');
 
+    await page.getByRole('button', { name: 'Editing styles', exact: true }).click();
+    await page.locator('.style-card').first().waitFor();
+    await save(page, 'styles.png');
+
+    if (!LIVE) {
+      await page.getByRole('button', { name: 'Reference analysis', exact: true }).click();
+      await page.locator('#bl-breakdown-form [name="url"]').fill('https://www.youtube.com/watch?v=example0000');
+      await page.getByRole('button', { name: 'Analyze reference' }).click();
+      await page.getByRole('button', { name: 'Create original version' }).waitFor();
+      await save(page, 'reference.png');
+    }
     await page.evaluate(() => window.switchView('operator'));
     await page.waitForTimeout(500);
     await save(page, 'operator.png');
