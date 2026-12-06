@@ -1,3 +1,4 @@
+const { languageDirective } = require('../utils/bl-production-options');
 const { Logger } = require('../utils/logger');
 const { AITextService } = require('../utils/ai-text-service');
 
@@ -37,6 +38,9 @@ class SEOOptimizerAgent {
       if (aiSEO) {
         ({ title, description, tags } = aiSEO);
       } else {
+        if (strategy.production?.language && strategy.production.language !== 'en') {
+          throw new Error('The AI text provider must return valid localized video metadata');
+        }
         this.logger.info('Using template SEO optimization');
         // Generate optimized title
         title = await this.optimizeTitle(script.title, strategy);
@@ -67,12 +71,14 @@ class SEOOptimizerAgent {
         hashtags,
         chapters,
         endScreen,
+        defaultLanguage: strategy.production?.language === 'hinglish' ? 'hi-Latn' : strategy.production?.language || 'en',
+        defaultAudioLanguage: strategy.production?.language === 'hinglish' ? 'hi' : strategy.production?.language || 'en',
         seoScore,
         metadata: {
           primaryKeyword: strategy.keywords[0],
           secondaryKeywords: strategy.keywords.slice(1, 5),
           targetLength: this.calculateOptimalLength(strategy.contentType),
-          language: 'en',
+          language: strategy.production?.language || 'en',
           category: this.selectCategory(strategy)
         },
         createdAt: new Date().toISOString()
@@ -96,6 +102,7 @@ class SEOOptimizerAgent {
     }
 
     const prompt = `You are optimizing YouTube metadata.
+${languageDirective(strategy.production?.language)}
 Return only valid JSON with this exact shape:
 {
   "title": "SEO title under 100 characters",

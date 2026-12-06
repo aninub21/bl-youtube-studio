@@ -3,33 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#06080c">
-  <title>YouTube Automation Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4d5e'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='white'/%3E%3C/svg%3E">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f5f4ed">
+  <title>Workspace · BL Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f4636'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/studio.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="#overview" aria-label="YouTube Automation Studio home">
+      <a class="brand" href="#overview" aria-label="BL Studio home">
         <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>
-        <span><strong id="brand-name">Automation Studio</strong><small>Operator console</small></span>
+        <span><strong id="brand-name">BL Studio</strong><small>YouTube workspace</small></span>
       </a>
       <p class="sidebar-label" aria-hidden="true">Workspace</p>
       <nav aria-label="Main navigation">
-        <button class="nav-item active" data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/></svg> Overview</button>
-        <button class="nav-item" data-view="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="8" height="7" rx="1.5"/><rect x="13.5" y="4" width="8" height="7" rx="1.5"/><rect x="2.5" y="13.5" width="8" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="8" height="7" rx="1.5"/></svg> Multi-channel <b id="portfolio-badge" class="badge hidden">1</b></button>
-        <button class="nav-item" data-view="operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Autonomous operator</button>
+        <button class="nav-item active" data-view="overview" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="9.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/><rect x="3" y="15.5" width="7.5" height="5.5" rx="1.5"/></svg> Workspace</button>
+        <button class="nav-item" data-view="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="8" height="7" rx="1.5"/><rect x="13.5" y="4" width="8" height="7" rx="1.5"/><rect x="2.5" y="13.5" width="8" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="8" height="7" rx="1.5"/></svg> Channels <b id="portfolio-badge" class="badge hidden">1</b></button>
+        <button class="nav-item" data-view="operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg> Strategy</button>
         <button class="nav-item" data-view="pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17.5" cy="6" r="2"/><circle cx="14.5" cy="18" r="2"/></svg> Pipeline <b id="review-badge" class="badge hidden">0</b></button>
         <button class="nav-item" data-view="radar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6.4-6.4"/></svg> Outlier radar <b id="radar-badge" class="badge hidden">0</b></button>
-        <button class="nav-item" data-view="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h3v3h-3z"/></svg> Calendar & ideas</button>
+        <button class="nav-item" data-view="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h3v3h-3z"/></svg> Calendar</button>
         <button class="nav-item" data-view="analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5h17"/><path d="M6.5 20V11M11 20V4.5M15.5 20v-7M20 20V8.5"/></svg> Analytics</button>
         <button class="nav-item" data-view="engagement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-9.1 8.4 9 9 0 01-3.8-.9L3 20l1-4.9A8.4 8.4 0 1121 11.5z"/><path d="M8 10h8M8 13.5h5"/></svg> Engagement</button>
-        <button class="nav-item" data-view="readiness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> Production readiness</button>
+        <button class="nav-item" data-view="readiness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l7.5 3v6c0 4.8-3.2 8.2-7.5 9.4-4.3-1.2-7.5-4.6-7.5-9.4v-6z"/><path d="M8.8 12.2l2.3 2.3 4.4-4.6"/></svg> System checks</button>
+        <button class="nav-item" data-view="styles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 7 8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/></svg> Editing styles</button>
+        <button class="nav-item" data-view="reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg> Reference analysis</button>
+        <button class="nav-item" data-view="audit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 19V5m0 14h14M8 15l4-5 3 2 4-5"/></svg> Growth audit</button>
         <button class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06A1.7 1.7 0 0015 19.4a1.7 1.7 0 00-1 1.55V21a2 2 0 11-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 110-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.33-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001 1.51 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9c.28.66.9 1.05 1.55 1H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.51 1z"/></svg> Channel setup</button>
       </nav>
       <div class="sidebar-footer">
@@ -41,8 +45,8 @@
     <main>
       <header class="topbar">
         <div>
-          <p class="eyebrow" id="view-eyebrow">OPERATOR OVERVIEW</p>
-          <h1 id="view-title">Know what happens next.</h1>
+          <p class="eyebrow" id="view-eyebrow">BL STUDIO</p>
+          <h1 id="view-title">Workspace</h1>
         </div>
         <div class="top-actions">
           <div class="workspace-switcher-box">
@@ -56,36 +60,59 @@
 
       <div id="loading" class="loading-bar"></div>
       <div id="toast" class="toast hidden" role="status"></div>
-      <div id="demo-banner" class="demo-banner hidden"><div><strong>Interactive Sandbox Demo</strong><p>Exploring an isolated temporary database with sample assets. Review Studio, Feed Simulator, Run Receipts, Export Packs, Localization, and Outlier Radar are live—YouTube publishing is disabled.</p></div><code>npm run walkthrough</code></div>
+      <div id="demo-banner" class="demo-banner hidden"><div><strong>Demo workspace</strong><p>Sample channel data. YouTube publishing is disabled.</p></div></div>
       <div id="local-banner" class="local-banner hidden"><div><strong>Local Studio Mode (No YouTube OAuth required)</strong><p>Generate real MP4s, kinetic Shorts, Export Packs, and Dubs right on your machine. Connect YouTube anytime when you are ready to auto-upload.</p></div><code>npm run walkthrough</code></div>
 
       <section id="overview-view" class="view active">
         <div id="setup-banner" class="setup-banner hidden"><div><strong>Finish setup to activate your agents</strong><p>The operator console is ready, but generation and publishing stay disabled until credentials are configured.</p></div><code>npm run walkthrough</code></div>
-        <div class="stats-grid">
-          <article class="stat"><span>Needs review</span><strong id="stat-review">—</strong><small>waiting for a decision</small></article>
-          <article class="stat"><span>Scheduled</span><strong id="stat-scheduled">—</strong><small>next 30 days</small></article>
-          <article class="stat"><span>Published</span><strong id="stat-published">—</strong><small>all time</small></article>
-          <article class="stat"><span>Average score</span><strong id="stat-score">—</strong><small>recent content performance</small></article>
+        <section class="studio-hero" aria-labelledby="studio-channel-name">
+          <div class="studio-hero-content">
+            <p class="studio-kicker">CHANNEL WORKSPACE</p>
+            <h2 id="studio-channel-name">Your channel</h2>
+            <p class="studio-hero-summary" id="studio-hero-summary">Plan your next video and keep production moving.</p>
+            <div class="studio-hero-actions">
+              <button type="button" class="button primary" data-go="pipeline">Open pipeline <span aria-hidden="true">↗</span></button>
+              <button type="button" class="button studio-outline" data-go="operator">Channel strategy</button>
+            </div>
+          </div>
+          <div class="studio-art" aria-hidden="true">
+            <span class="studio-orbit studio-orbit-one"></span><span class="studio-orbit studio-orbit-two"></span>
+            <div class="studio-film"><i></i><i></i><i></i><span></span></div>
+            <div class="studio-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </section>
+
+        <div class="studio-tool-row" aria-label="Production tools">
+          <button type="button" data-go="reference"><span>Reference analysis</span><small>Break down a video</small><b aria-hidden="true">↗</b></button>
+          <button type="button" data-go="audit"><span>Growth audit</span><small>See what to test next</small><b aria-hidden="true">↗</b></button>
+          <button type="button" data-go="styles"><span>Editing styles</span><small>Motion and examples by niche</small><b aria-hidden="true">↗</b></button>
+        </div>
+
+        <div class="stats-grid studio-metrics" aria-label="Channel totals">
+          <article class="stat"><span>Needs review</span><strong id="stat-review">—</strong></article>
+          <article class="stat"><span>Scheduled</span><strong id="stat-scheduled">—</strong></article>
+          <article class="stat"><span>Published</span><strong id="stat-published">—</strong></article>
+          <article class="stat"><span>Average score</span><strong id="stat-score">—</strong></article>
         </div>
 
         <div class="overview-grid">
           <article class="panel review-panel">
-            <div class="panel-heading"><div><p class="eyebrow">DECISION QUEUE</p><h2>Ready for you</h2></div><button class="text-button" data-go="pipeline">View pipeline →</button></div>
+            <div class="panel-heading"><h2>Review queue</h2><button class="text-button" data-go="pipeline">View pipeline →</button></div>
             <div id="review-list" class="card-list"></div>
           </article>
           <article class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">ACTIVE WORK</p><h2>Generation jobs</h2></div></div>
+            <div class="panel-heading"><h2>Generation jobs</h2></div>
             <div id="job-list" class="card-list compact"></div>
           </article>
         </div>
 
         <div class="overview-grid lower">
           <article class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">UP NEXT</p><h2>Publishing calendar</h2></div><button class="text-button" data-go="calendar">Open calendar →</button></div>
+            <div class="panel-heading"><h2>Upcoming releases</h2><button class="text-button" data-go="calendar">Open calendar →</button></div>
             <div id="next-schedule" class="timeline"></div>
           </article>
           <article class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">INBOX</p><h2>Recent activity</h2></div></div>
+            <div class="panel-heading"><h2>Recent activity</h2></div>
             <div id="notification-list" class="activity-list"></div>
           </article>
         </div>
@@ -306,8 +333,51 @@
         <p class="callout readiness-policy">A recorded blocking failure stops autonomous generation and publishing until a later run passes. An unverified or stale result remains visible but does not interrupt manual work.</p>
       </section>
 
+      <section id="styles-view" class="view">
+        <div class="studio-style-toolbar">
+          <p class="studio-intro">Pick a niche to preview its motion, captions and pacing.</p>
+          <label><span class="field-caption">Niche</span><select id="style-niche-filter"><option value="">All niches</option></select></label>
+        </div>
+        <div id="style-library" class="studio-style-library" aria-live="polite"></div>
+      </section>
+
+      <section id="reference-view" class="view">
+        <p class="studio-intro">Analyze a YouTube link or upload a video to study its pacing, captions and production choices.</p>
+        <article class="panel settings-form">
+          <form id="bl-breakdown-form">
+            <div class="form-grid">
+              <label><span>Public YouTube URL</span><input name="url" type="url"></label>
+              <label><span>Or upload a video up to 128 MB</span><input name="file" type="file" accept="video/*"></label>
+              <label class="full-row"><span>Optional YouTube transcript</span><textarea name="transcript" maxlength="18000" rows="2"></textarea></label>
+            </div>
+            <button type="submit" class="button primary">Analyze reference</button>
+          </form>
+          <div id="bl-breakdown-output" class="studio-output hidden" aria-live="polite"></div>
+        </article>
+      </section>
+
+      <section id="audit-view" class="view">
+        <p class="studio-intro">Review channel performance and research-backed next steps.</p>
+        <article class="panel settings-form">
+          <button id="bl-audit-load" type="button" class="button secondary">Show latest report</button>
+          <button id="bl-audit-run" type="button" class="button secondary">Run audit now</button>
+          <div id="bl-audit-output" class="studio-output hidden" aria-live="polite"></div>
+        </article>
+      </section>
+
       <section id="settings-view" class="view">
         <div class="section-intro"><div><h2>Channel setup</h2><p>These guardrails guide every agent in the pipeline.</p></div></div>
+        <form id="bl-production-form" class="panel settings-form">
+          <h3>BL production defaults</h3>
+          <div class="form-grid">
+            <label><span>Content language</span><select name="language"><option value="en">English</option><option value="hinglish">Hinglish (Roman Hindi + English)</option><option value="hi">Hindi</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="fr">French</option><option value="de">German</option><option value="ar">Arabic</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="id">Indonesian</option><option value="it">Italian</option></select></label>
+            <label><span>Default editing style</span><select name="editStyle"><option value="">Standard</option><option value="auto">Match the niche</option></select></label>
+            <label><span>Visual host</span><select name="hostMode"><option value="off">Off</option><option value="auto">AI decides</option><option value="saved">Saved character</option></select></label>
+            <label class="full-row"><span>Original character description</span><textarea name="hostDescription" maxlength="600" rows="2"></textarea></label>
+            <label><input type="checkbox" name="audioPack" checked> AI chooses music and sound effects</label>
+          </div>
+          <button type="submit" class="button primary">Save production defaults</button>
+        </form>
         <form id="profile-form" class="panel settings-form">
           <div class="form-grid">
             <label><span>Channel name</span><input name="channelName" maxlength="120" required></label>
@@ -363,7 +433,10 @@
       <div class="form-grid two">
         <label><span>Format</span><select name="style"><option value="explainer">Explainer</option><option value="tutorial">Tutorial</option><option value="list">List</option><option value="review">Review</option><option value="story">Story</option></select></label>
         <label><span>Length</span><select name="length"><option value="short">Short · 2–4 min</option><option value="medium" selected>Medium · 8–12 min</option><option value="long">Long · 15–20 min</option></select></label>
+        <label><span>Content language</span><select name="language"><option value="">Channel default</option><option value="en">English</option><option value="hinglish">Hinglish (Roman Hindi + English)</option><option value="hi">Hindi</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="fr">French</option><option value="de">German</option><option value="ar">Arabic</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="id">Indonesian</option><option value="it">Italian</option></select></label>
+        <label><span>Visual host</span><select name="hostMode"><option value="">Channel default</option><option value="off">Off</option><option value="auto">AI decides</option><option value="saved">Saved character</option></select></label>
         <label><span>Caption style</span><select name="captionStyle"><option value="kinetic-pop">Kinetic Pop (Shorts)</option><option value="karaoke-bold">Karaoke Bold</option><option value="clean-bottom">Clean Editorial</option><option value="classic-srt">Classic SRT</option></select></label>
+        <label><span>Editing style</span><select name="editStyle"><option value="">Channel default</option><option value="auto">Match the niche</option></select><small id="edit-style-hint"></small></label>
         <label><span>Local motion</span><select name="motionEffect"><option value="kenburns" selected>Ken Burns zoom &amp; pan</option><option value="static">Static crossfade</option></select></label>
       </div>
       <p class="callout">Generation runs in the background. You can follow each stage and cancel between stages.</p>

@@ -30,6 +30,10 @@ const { AITextService } = require('./utils/ai-text-service');
 const { DiscoverabilityService } = require('./utils/discoverability-service');
 const { listRecipes, applyRecipeToGeneration } = require('./utils/channel-recipes');
 const { listCaptionStyles, isValidCaptionStyle } = require('./utils/kinetic-captions-service');
+const { EDITING_PRESETS, getEditingPreset, resolveEditingPreset } = require('./utils/editing-presets');
+const { LANGUAGES, productionOptions } = require('./utils/bl-production-options');
+const { VideoBreakdownService } = require('./utils/video-breakdown-service');
+const { DailyChannelAudit } = require('./utils/daily-channel-audit');
 const { SourceIngestService } = require('./utils/source-ingest-service');
 const { ExportPackService } = require('./utils/export-pack-service');
 const { RunReceiptService } = require('./utils/run-receipt-service');
@@ -379,7 +383,8 @@ class YouTubeAutomationAgent {
       ctx.scheduler = new DailyAutomation(ctx.agents, ctx.db, {
         generateContent: input => this.runInWorkspace(entry.id, () => this.queueScheduledContent(input)),
         engagement: ctx.engagement,
-        experiments: ctx.experiments
+        experiments: ctx.experiments,
+        channelAudit: new DailyChannelAudit(ctx.db, ctx.radar, ctx.agents.strategy.aiTextService)
       });
       await ctx.scheduler.initialize();
 
@@ -540,7 +545,7 @@ class YouTubeAutomationAgent {
       if (typeof body.strategyContext !== 'object' || Array.isArray(body.strategyContext)) {
         return { valid: false, status: 400, error: 'strategyContext must be an object' };
       }
-      const limits = { angle: 500, rationale: 1000, audience: 500, objective: 1000, valueProposition: 1000, constraints: 2000, pillar: 100, sourceUrl: 500, sourceTitle: 250, sourceSummary: 1500, recipeId: 60, recipeName: 120 };
+      const limits = { language: 20, editStyle: 24, hostMode: 10, hostDescription: 600, angle: 500, rationale: 1000, audience: 500, objective: 1000, valueProposition: 1000, constraints: 2000, pillar: 100, sourceUrl: 500, sourceTitle: 250, sourceSummary: 1500, recipeId: 60, recipeName: 120 };
       value.strategyContext = {};
       for (const [key, max] of Object.entries(limits)) {
         if (body.strategyContext[key] === undefined || body.strategyContext[key] === null) continue;
@@ -550,6 +555,21 @@ class YouTubeAutomationAgent {
         value.strategyContext[key] = body.strategyContext[key].trim();
       }
     }
+
+    const language = body.language || value.strategyContext?.language;
+    if (language && !Object.hasOwn(LANGUAGES, language)) {
+      return { valid: false, status: 400, error: 'Unsupported content language' };
+    }
+    if (language) value.strategyContext = { ...value.strategyContext, language };
+    if (value.strategyContext?.hostMode && !['off', 'auto', 'saved'].includes(value.strategyContext.hostMode)) {
+      return { valid: false, status: 400, error: 'Invalid host mode' };
+    }
+
+    const editStyle = body.editStyle ?? value.strategyContext?.editStyle;
+    if (editStyle !== undefined && editStyle !== '' && editStyle !== 'auto' && !getEditingPreset(editStyle)) {
+      return { valid: false, status: 400, error: 'Unknown editing preset' };
+    }
+    if (editStyle) value.strategyContext = { ...value.strategyContext, editStyle };
 
     if (body.captionStyle !== undefined && body.captionStyle !== null && body.captionStyle !== '') {
       if (!isValidCaptionStyle(body.captionStyle)) {
@@ -581,7 +601,7 @@ class YouTubeAutomationAgent {
         value.captionStyle = applied.captionStyle;
         value.motionEffect = applied.motionEffect;
         value.recipeId = applied.recipeId;
-        value.strategyContext = applied.strategyContext;
+        value.strategyContext = { ...applied.strategyContext, ...value.strategyContext };
       } catch (error) {
         return { valid: false, status: 400, error: error.message };
       }
@@ -712,6 +732,43 @@ class YouTubeAutomationAgent {
 
     // Scope all subsequent API & media routes strictly to the target channel workspace
     this.app.use(this.resolveWorkspaceMiddleware());
+
+    this.app.get('/api/bl/editing-presets', (_req, res) => res.json({ presets: EDITING_PRESETS }));
+    this.app.get('/api/bl/production', this.requireAPIKey(), async (_req, res, next) => {
+      try {
+        res.json({ languages: LANGUAGES, options: productionOptions(JSON.parse(await this.db.getSetting('bl_production_options') || '{}')) });
+      } catch (error) { next(error); }
+    });
+    this.app.put('/api/bl/production', this.requireAPIKey(), async (req, res) => {
+      try {
+        const options = productionOptions(req.body);
+        await this.db.setSetting('bl_production_options', JSON.stringify(options));
+        res.json({ options });
+      } catch (error) { res.status(400).json({ error: error.message }); }
+    });
+    this.app.get('/api/bl/audit', this.requireAPIKey(), async (_req, res, next) => {
+      try {
+        res.json({ report: JSON.parse(await this.db.getSetting('bl_daily_audit') || 'null') });
+      } catch (error) { next(error); }
+    });
+    this.app.post('/api/bl/audit', this.requireAPIKey(), async (_req, res) => {
+      try {
+        const audit = this.scheduler?.channelAudit;
+        if (!audit) return res.status(503).json({ error: 'Finish channel setup to run an audit' });
+        res.json({ report: await audit.run() });
+      } catch (error) { res.status(500).json({ error: error.message }); }
+    });
+    this.app.post('/api/bl/breakdown', this.requireAPIKey(),
+      express.raw({ type: ['video/*', 'application/octet-stream'], limit: '128mb' }),
+      async (req, res) => {
+        try {
+          const service = new VideoBreakdownService(this.radar?.getYouTubeClient(), this.agents.strategy?.aiTextService);
+          const evidence = Buffer.isBuffer(req.body)
+            ? await service.inspectUpload(req.body)
+            : await service.inspectYouTube(req.body?.url, req.body?.transcript);
+          res.json(await service.report(evidence));
+        } catch (error) { res.status(error.status || 400).json({ error: error.message }); }
+      });
 
     // Manual content generation
     this.app.post('/generate', this.requireAPIKey(), async (req, res) => {
@@ -2091,6 +2148,8 @@ class YouTubeAutomationAgent {
     const { jobId = null, strategyContext: rawStrategyContext = {} } = options;
     const strategyContext = rawStrategyContext || {};
     const profile = await this.db.getChannelProfile() || {};
+    const savedOptions = JSON.parse(await this.db.getSetting('bl_production_options') || '{}');
+    const production = productionOptions(strategyContext, savedOptions);
     const lengthLabels = { short: '2-4 minutes', medium: '8-12 minutes', long: '15-20 minutes' };
 
     // Step 1: Strategy
@@ -2108,6 +2167,9 @@ class YouTubeAutomationAgent {
       generated.planRationale = strategyContext.rationale || null;
       generated.targetAudience = strategyContext.audience || profile.target_audience || generated.targetAudience;
       generated.brandVoice = profile.brand_voice || null;
+      const editing = resolveEditingPreset(production.editStyle,
+        [strategyContext.pillar, generated.topic, profile.goal, profile.target_audience].filter(Boolean).join(' '));
+      generated.production = { ...production, editStyle: editing?.id || '' };
       generated.channelGoal = strategyContext.objective || profile.goal || null;
       generated.channelValueProposition = strategyContext.valueProposition || null;
       generated.channelConstraints = strategyContext.constraints || null;

@@ -105,7 +105,8 @@ class ThumbnailDesignerAgent {
       title: this.formatThumbnailTitle(script.title),
       style: baseConcept.style,
       primaryText: this.extractPrimaryText(script.title),
-      secondaryText: this.generateSecondaryText(script),
+      secondaryText: !script.metadata?.strategy?.production?.language || script.metadata.strategy.production.language === 'en'
+        ? this.generateSecondaryText(script) : '',
       elements: baseConcept.elements,
       colors: {
         primary: baseConcept.colors[0],

@@ -9,29 +9,11 @@
   'use strict';
 
   const $ = s => document.querySelector(s);
-  const $$ = s => Array.from(document.querySelectorAll(s));
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const MINI_LABELS = {
-    overview: 'Home', portfolio: 'Channels', operator: 'Operator', pipeline: 'Pipeline', radar: 'Radar',
-    calendar: 'Calendar', analytics: 'Stats', engagement: 'Audience', readiness: 'Checks', settings: 'Setup'
-  };
-  function ensureMiniLabels() {
-    $$('.nav-item').forEach(item => {
-      if (!item.querySelector('.mini-label')) {
-        const span = document.createElement('span');
-        span.className = 'mini-label';
-        span.textContent = MINI_LABELS[item.dataset.view] || item.textContent.trim();
-        item.appendChild(span);
-      }
-    });
-  }
-  ensureMiniLabels();
-  setInterval(ensureMiniLabels, 4000);
 
   /* ---------- 1. View choreography ---------- */
   const VIEW_META = {
-    overview: ['OPERATOR OVERVIEW', 'Know what happens next.', 'Overview'],
+    overview: ['OPERATOR OVERVIEW', 'Workspace', 'Workspace'],
     portfolio: ['MULTI-CHANNEL COMMAND CENTER', 'Run every channel with strict isolation.', 'Multi-channel'],
     operator: ['AUTONOMOUS OPERATOR', 'Give YouTube Automation Agent the strategy.', 'Operator'],
     pipeline: ['CONTENT OPERATIONS', 'From idea to published.', 'Pipeline'],
@@ -40,7 +22,10 @@
     analytics: ['PERFORMANCE', 'Turn results into the next move.', 'Analytics'],
     engagement: ['AUDIENCE ENGAGEMENT', 'Talk with the people watching.', 'Engagement'],
     readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.', 'Readiness'],
-    settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.', 'Setup']
+    styles: ['PRODUCTION', 'Editing styles', 'Editing styles'],
+    reference: ['RESEARCH', 'Reference analysis', 'Reference analysis'],
+    audit: ['PERFORMANCE', 'Growth audit', 'Growth audit'],
+    settings: ['WORKSPACE', 'Channel setup', 'Setup']
   };
   let currentView = 'overview';
   const baseSwitchView = window.switchView;
@@ -50,7 +35,7 @@
       const changed = view !== currentView;
       currentView = view;
       baseSwitchView(view);
-      document.title = `${VIEW_META[view][2]} · YouTube Automation Agent`;
+      document.title = `${VIEW_META[view][2]} · BL Studio`;
       if (changed) window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     };
   }
@@ -108,7 +93,7 @@
         <kbd>esc</kbd>
       </div>
       <div class="cmdk-list" role="listbox" aria-label="Commands"></div>
-      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span><span class="cmdk-brand">YouTube Automation Agent console</span></div>
+      <div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span><span class="cmdk-brand">BL Studio</span></div>
     </div>`;
   document.body.appendChild(palette);
   const listEl = palette.querySelector('.cmdk-list');

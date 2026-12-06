@@ -75,7 +75,9 @@ class ShortsRepurposingService {
         productionId,
         position,
         title,
-        description: truncate(`A quick takeaway from ${sourceTitle}. Watch the full video on this channel. #Shorts`, 5000),
+        description: truncate(bundle.seo?.defaultLanguage && bundle.seo.defaultLanguage !== 'en'
+          ? `${hook}\n\n#Shorts`
+          : `A quick takeaway from ${sourceTitle}. Watch the full video on this channel. #Shorts`, 5000),
         tags: [...new Set([...(bundle.seo?.tags || []), 'Shorts'])].slice(0, 15),
         sourceSceneIds: window.scenes.map(scene => scene.id),
         startSeconds: window.startSeconds,
@@ -281,7 +283,7 @@ class ShortsRepurposingService {
     if (!['private', 'unlisted', 'public'].includes(privacyStatus)) throw new Error('Short privacy is invalid');
     const parentUrl = bundle.schedule?.youtube_url || bundle.schedule?.youtubeUrl;
     const description = parentUrl && !clip.description.includes(parentUrl)
-      ? `${clip.description}\n\nWatch the full video: ${parentUrl}`.slice(0, 5000)
+      ? `${clip.description}\n\n${parentUrl}`.slice(0, 5000)
       : clip.description;
     const audio = bundle.assets?.audio || {};
     const schedule = await this.publishing.scheduleContent({
@@ -290,6 +292,9 @@ class ShortsRepurposingService {
       seo: {
         title: clip.title,
         description,
+        defaultLanguage: bundle.seo?.defaultLanguage,
+        defaultAudioLanguage: bundle.seo?.defaultAudioLanguage,
+        metadata: { language: bundle.seo?.metadata?.language },
         tags: [...new Set([...(clip.tags || []), 'Shorts'])]
       },
       assets: {

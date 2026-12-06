@@ -136,7 +136,16 @@ function renderDashboard() {
   const scheduled = state.schedule.filter(item => item.status === 'scheduled');
   const actionableJobs = state.jobs.filter(job => ['queued', 'running', 'failed', 'interrupted'].includes(job.status));
 
-  $('#brand-name').textContent = state.profile?.channel_name || 'Automation Studio';
+  $('#studio-channel-name').textContent = state.profile?.channel_name || 'Your channel';
+  const runningJobs = state.jobs.filter(job => ['queued', 'running'].includes(job.status)).length;
+  const language = JSON.parse(state.settings?.bl_production_options || '{}').language || 'en';
+  const languageName = Array.from($('#bl-production-form [name="language"]').options)
+    .find(option => option.value === language)?.textContent || 'English';
+  $('#studio-hero-summary').textContent = [
+    `${runningJobs} ${runningJobs === 1 ? 'video' : 'videos'} in production`,
+    `${reviews.length} awaiting review`,
+    language === 'hinglish' ? 'Hinglish' : languageName
+  ].join(' · ');
   $('#setup-banner').classList.toggle('hidden', !state.system.setupRequired);
   $('#demo-banner')?.classList.toggle('hidden', !state.system.demoMode);
   $('#local-banner')?.classList.toggle('hidden', !state.system.localOnlyMode);
@@ -847,6 +856,15 @@ function populateSettings(profile = {}, settings = {}, providers = [], system = 
   for (const [name, value] of Object.entries(mapping)) {
     if (form.elements[name] && document.activeElement !== form.elements[name]) form.elements[name].value = value || '';
   }
+  const productionDefaults = JSON.parse(settings.bl_production_options || '{}');
+  const productionForm = $('#bl-production-form');
+  if (productionForm && !productionForm.contains(document.activeElement)) {
+    productionForm.elements.language.value = productionDefaults.language || 'en';
+    productionForm.elements.hostMode.value = productionDefaults.hostMode || 'off';
+    productionForm.elements.editStyle.value = productionDefaults.editStyle || '';
+    productionForm.elements.hostDescription.value = productionDefaults.hostDescription || '';
+    productionForm.elements.audioPack.checked = productionDefaults.audioPack !== false;
+  }
   $('#approval-required').checked = settings.approval_required !== 'false';
   $('#notifications-enabled').checked = settings.notification_enabled !== 'false';
   if ($('#stock-broll-enabled')) $('#stock-broll-enabled').checked = settings.stock_broll_enabled !== 'false';
@@ -899,25 +917,35 @@ function populateSettings(profile = {}, settings = {}, providers = [], system = 
 
 function switchView(view) {
   ui.currentView = view;
-  $$('.nav-item').forEach(item => item.classList.toggle('active', item.dataset.view === view));
+  $$('.nav-item').forEach(item => {
+    const active = item.dataset.view === view;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
   $$('.view').forEach(item => item.classList.toggle('active', item.id === `${view}-view`));
   const titles = {
-    overview: ['OPERATOR OVERVIEW', 'Know what happens next.'],
-    portfolio: ['MULTI-CHANNEL COMMAND CENTER', 'Run every channel with strict isolation.'],
-    operator: ['AUTONOMOUS OPERATOR', 'Give YouTube Automation Agent the strategy.'],
-    pipeline: ['CONTENT OPERATIONS', 'From idea to published.'],
-    radar: ['OUTLIER RADAR', 'Find proven demand before producing.'],
-    calendar: ['EDITORIAL PLANNING', 'Plan before you generate.'],
-    analytics: ['PERFORMANCE', 'Turn results into the next move.'],
-    engagement: ['AUDIENCE ENGAGEMENT', 'Talk with the people watching.'],
-    readiness: ['PRODUCTION READINESS', 'Verify before autonomy runs.'],
-    settings: ['CHANNEL GUARDRAILS', 'Make every agent sound like you.']
+    overview: ['BL STUDIO', 'Workspace'],
+    portfolio: ['WORKSPACE', 'Channels'],
+    operator: ['PLANNING', 'Channel strategy'],
+    pipeline: ['PRODUCTION', 'Content pipeline'],
+    radar: ['RESEARCH', 'Outlier radar'],
+    calendar: ['PUBLISHING', 'Content calendar'],
+    analytics: ['PERFORMANCE', 'Channel analytics'],
+    engagement: ['AUDIENCE', 'Engagement'],
+    readiness: ['SYSTEM', 'Production checks'],
+    styles: ['PRODUCTION', 'Editing styles'],
+    reference: ['RESEARCH', 'Reference analysis'],
+    audit: ['PERFORMANCE', 'Growth audit'],
+    settings: ['WORKSPACE', 'Channel setup']
   };
   $('#view-eyebrow').textContent = titles[view][0];
   $('#view-title').textContent = titles[view][1];
   location.hash = view;
   // Loaded on demand rather than in the 8-second dashboard poll to spare API quota.
   if (view === 'analytics') loadChannelSnapshot();
+  if (view === 'audit') void loadBlAudit('GET');
+  if (view === 'styles') void loadEditingPresets();
 }
 
 function renderWorkspaceSwitcher(portfolio = {}, currentId = 'default') {
@@ -1857,6 +1885,8 @@ $('#generate-button').addEventListener('click', () => {
   if (form?.elements?.motionEffect && settings.video_motion_effect) {
     form.elements.motionEffect.value = settings.video_motion_effect;
   }
+  void loadEditingPresets();
+  updateEditingHint();
   $('#generate-dialog').showModal();
 });
 $('#add-idea-button').addEventListener('click', () => $('#idea-dialog').showModal());
@@ -1948,8 +1978,10 @@ $('#generate-form').addEventListener('submit', async event => {
     length: values.length || 'medium',
     captionStyle: values.captionStyle || undefined,
     motionEffect: values.motionEffect || undefined,
+    editStyle: values.editStyle || undefined,
     recipeId: values.recipeId || undefined,
-    ...(ui.ingestedContext ? { strategyContext: ui.ingestedContext } : {})
+    language: values.language || undefined,
+    strategyContext: { ...ui.ingestedContext, ...(values.hostMode ? { hostMode: values.hostMode } : {}) }
   };
   try {
     await mutate('/generate', 'POST', payload, 'Generation job started.');
@@ -2417,6 +2449,161 @@ $('#idea-form').addEventListener('submit', async event => {
   } catch (_error) { /* toast already shown */ }
 });
 
+let editingPresetsRequest;
+
+function renderEditingLibrary(presets) {
+  const filter = $('#style-niche-filter').value;
+  const visible = presets.filter(preset => !filter || preset.id === filter);
+  $('#style-library').innerHTML = visible.map(preset => {
+    const accent = /^#[a-f\d]{6}$/i.test(preset.accent) ? preset.accent : '#d6ed9a';
+    const background = /^#[a-f\d]{6}$/i.test(preset.background) ? preset.background : '#273a2d';
+    const transition = preset.transition.replace(/(left|right|up|down)$/, ' $1');
+    const caption = preset.caption.replaceAll('-', ' ');
+    return `<article class="style-card panel">
+      <div class="style-preview" data-transition="${escapeHTML(preset.transition)}" style="--demo-ink:${accent};--demo-surface:${background};--demo-fade:${Number(preset.fade)}s">
+        <div class="style-preview-label">${escapeHTML(preset.exampleLabel)}</div>
+        <strong>${escapeHTML(preset.example)}</strong>
+        <div class="style-preview-track"><i></i><i></i><i></i></div>
+        <button type="button" class="style-play" data-preview-style aria-label="Play ${escapeHTML(preset.name)} motion preview">▶</button>
+      </div>
+      <div class="style-card-info">
+        <small>${escapeHTML(preset.niche)}</small>
+        <h2>${escapeHTML(preset.name)}</h2>
+        <p>${escapeHTML(preset.direction)}</p>
+        <div class="style-specs"><span>${escapeHTML(label(transition))}</span><span>${escapeHTML(label(caption))} captions</span></div>
+        <button type="button" class="button secondary small" data-choose-editing-style="${escapeHTML(preset.id)}">Choose preset</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function updateEditingHint() {
+  const value = $('#generate-form [name="editStyle"]').value;
+  const preset = ui.editingPresets?.find(item => item.id === value);
+  $('#edit-style-hint').textContent = preset?.direction
+    || (value === 'auto' ? 'Selects a style from the topic and channel niche.' : 'Uses the selection in Channel setup.');
+}
+
+function loadEditingPresets() {
+  if (!editingPresetsRequest) {
+    editingPresetsRequest = api('/api/bl/editing-presets').then(({ presets }) => {
+      ui.editingPresets = presets;
+      for (const select of [$('#style-niche-filter'), $('#bl-production-form [name="editStyle"]'), $('#generate-form [name="editStyle"]')]) {
+        for (const preset of presets) {
+          const option = document.createElement('option');
+          option.value = preset.id;
+          option.textContent = select.id ? preset.niche : `${preset.niche} · ${preset.name}`;
+          select.add(option);
+        }
+      }
+      const defaults = JSON.parse(ui.state?.settings?.bl_production_options || '{}');
+      $('#bl-production-form [name="editStyle"]').value = defaults.editStyle || '';
+      renderEditingLibrary(presets);
+      updateEditingHint();
+    }).catch(error => {
+      $('#style-library').textContent = error.message;
+      editingPresetsRequest = null;
+    });
+  }
+  return editingPresetsRequest;
+}
+
+$('#style-niche-filter').addEventListener('change', () => renderEditingLibrary(ui.editingPresets || []));
+$('#generate-form [name="editStyle"]').addEventListener('change', updateEditingHint);
+$('#style-library').addEventListener('click', async event => {
+  const preview = event.target.closest('[data-preview-style]');
+  if (preview) {
+    const panel = preview.closest('.style-preview');
+    panel.classList.remove('playing');
+    void panel.offsetWidth;
+    panel.classList.add('playing');
+    return;
+  }
+  const button = event.target.closest('[data-choose-editing-style]');
+  if (!button) return;
+  await loadEditingPresets();
+  if ($('#generate-button').disabled) {
+    switchView('settings');
+    $('#bl-production-form [name="editStyle"]').value = button.dataset.chooseEditingStyle;
+    $('#bl-production-form [name="editStyle"]').focus();
+    return;
+  }
+  $('#generate-button').click();
+  $('#generate-form [name="editStyle"]').value = button.dataset.chooseEditingStyle;
+  updateEditingHint();
+});
+void loadEditingPresets();
+
+$('#bl-production-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
+  try {
+    await mutate('/api/bl/production', 'PUT', { ...values, audioPack: form.elements.audioPack.checked }, 'Production defaults saved.');
+  } catch (error) { showToast(error.message, 'error'); }
+});
+
+function printBlResult(selector, result) {
+  const output = $(selector);
+  output.textContent = result;
+  output.classList.remove('hidden');
+}
+
+$('#bl-breakdown-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const { url, file, transcript } = Object.fromEntries(new FormData(event.currentTarget));
+  const uploading = file?.size > 0;
+  printBlResult('#bl-breakdown-output', 'Analyzing reference…');
+  try {
+    const result = await api('/api/bl/breakdown', uploading ? {
+      method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream' }
+    } : { method: 'POST', body: JSON.stringify({ url, transcript }) });
+    const output = $('#bl-breakdown-output');
+    const evidence = result.evidence || {};
+    const heading = evidence.title || (evidence.source === 'upload' ? 'Uploaded video' : 'Reference video');
+    output.innerHTML = `
+      <h3>${escapeHTML(heading)}</h3>
+      <p class="report-meta">${escapeHTML(evidence.source === 'upload' ? 'Local file analysis' : 'YouTube source')} ·
+        ${evidence.transcriptAvailable ? 'Transcript available' : 'No transcript'}</p>
+      <pre>${escapeHTML(result.analysis || 'Media evidence is available below. Connect an AI text provider for a written breakdown.')}</pre>
+      <details><summary>Source evidence</summary><pre>${escapeHTML(JSON.stringify(evidence, null, 2))}</pre></details>`;
+
+  } catch (error) { printBlResult('#bl-breakdown-output', error.message); }
+});
+
+async function loadBlAudit(method) {
+  printBlResult('#bl-audit-output', 'Loading audit…');
+  try {
+    const { report } = await api('/api/bl/audit', { method });
+    if (!report) return printBlResult('#bl-audit-output', 'No audit has run yet.');
+    const output = $('#bl-audit-output');
+    const underperformers = report.underperformers || [];
+    const evidence = (report.research || []).filter(item => /^https:\/\/(?:www\.)?youtube\.com\//i.test(item.url || ''));
+    const performance = report.performance || [];
+    const notes = report.notes || [];
+    const failures = report.failures || [];
+    output.innerHTML = `
+      <p class="report-meta">Last audited ${escapeHTML(new Date(report.generatedAt).toLocaleString())}</p>
+      <div class="audit-counts">
+        <span><strong>${performance.length}</strong> Videos measured</span>
+        <span><strong>${underperformers.length}</strong> Underperforming</span>
+        <span><strong>${failures.length}</strong> Failed jobs</span>
+      </div>
+      ${report.suggestions ? `<h3>Suggested experiments</h3><pre>${escapeHTML(report.suggestions)}</pre>` : ''}
+      ${underperformers.length ? `<h3>Underperforming videos</h3><ul>${underperformers.map(item => `<li>${escapeHTML(item.videoId)} · ${escapeHTML(item.reason)}</li>`).join('')}</ul>` : ''}
+      ${evidence.length ? `<h3>Breakout references</h3><ul>${evidence.map(item => `<li><a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.title)}</a> · ${escapeHTML(item.views)} views</li>`).join('')}</ul>` : ''}
+      ${notes.length ? `<ul>${notes.map(note => `<li>${escapeHTML(note)}</li>`).join('')}</ul>` : ''}
+      ${performance.length ? `<details open><summary>Measured performance</summary>
+        <div class="audit-table-wrap"><table class="audit-table"><thead><tr><th scope="col">Video</th><th scope="col">Window</th><th scope="col">Views</th><th scope="col">CTR</th><th scope="col">Retention</th></tr></thead>
+        <tbody>${performance.map(item => `<tr><th scope="row">${escapeHTML(item.videoId)}</th><td>${escapeHTML(item.window)}</td><td>${escapeHTML(item.views ?? '—')}</td><td>${escapeHTML(item.ctr ?? '—')}</td><td>${escapeHTML(item.retention ?? '—')}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      ${failures.length ? `<details><summary>Failed jobs</summary><ul>${failures.map(item => `<li>${escapeHTML(item.stage)} · ${escapeHTML(item.error)}</li>`).join('')}</ul></details>` : ''}`;
+
+  } catch (error) { printBlResult('#bl-audit-output', error.message); }
+}
+
+$('#bl-audit-load').addEventListener('click', () => loadBlAudit('GET'));
+$('#bl-audit-run').addEventListener('click', () => loadBlAudit('POST'));
+
 $('#profile-form').addEventListener('submit', async event => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -2472,8 +2659,12 @@ function connectLiveEvents(workspaceId = 'default') {
   source.onerror = () => { ui.sseConnected = false; };
 }
 
-const initialView = location.hash.slice(1);
-if (['overview', 'portfolio', 'operator', 'pipeline', 'radar', 'calendar', 'analytics', 'engagement', 'readiness', 'settings'].includes(initialView)) switchView(initialView);
+function syncViewFromHash() {
+  const view = location.hash.slice(1) || 'overview';
+  if (view !== ui.currentView && $$('.nav-item').some(item => item.dataset.view === view)) switchView(view);
+}
+window.addEventListener('hashchange', syncViewFromHash);
+syncViewFromHash();
 
 $('#workspace-switcher')?.addEventListener('change', event => {
   switchWorkspace(event.currentTarget.value);

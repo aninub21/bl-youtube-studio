@@ -1,3 +1,4 @@
+const { getEditingPreset } = require('./editing-presets');
 const fs = require('fs').promises;
 const path = require('path');
 const { VideoProviderRegistry, DEFAULT_PROVIDER_ORDER, safeModelError } = require('./video-providers');
@@ -58,8 +59,10 @@ class MediaGenerationService {
 
     const clipDuration = Number(settings.clipDuration || 8);
     const maxScenes = Math.max(0, Math.floor(Number(settings.maxGeneratedSeconds || 0) / clipDuration));
+    const editing = getEditingPreset(script.metadata?.strategy?.production?.editStyle);
     return prompts.slice(0, maxScenes).map((scene, index) => ({
       ...scene,
+      prompt: [scene.prompt, editing?.direction, script.host && `Feature the same original visual host: ${script.host}`].filter(Boolean).join(' '),
       index,
       duration: clipDuration,
       firstFrame: visualAssets[index % Math.max(1, visualAssets.length)] || null,

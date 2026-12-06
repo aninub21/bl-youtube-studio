@@ -1,3 +1,6 @@
+const { getEditingPreset } = require('./editing-presets');
+const { prepareEditingGraphics } = require('./editing-motion-graphics');
+const { prepareAudioPack } = require('./bl-audio-pack');
 const OpenAI = require('openai');
 const Replicate = require('replicate');
 const fs = require('fs').promises;
@@ -643,7 +646,26 @@ class AIVideoGenerator {
   async generateVideo(script, visualAssets, audioPath, outputPath, options = {}) {
     this.logger.info('Generating video from assets...');
     this.lastVideoResult = null;
+    let pack = null;
+    let graphics = null;
     try {
+      const editStyle = getEditingPreset(script?.metadata?.strategy?.production?.editStyle);
+      const hasAudio = await this.isUsableAudioFile(audioPath);
+      const duration = hasAudio && (editStyle || script?.sound) ? await this.getMediaDuration(audioPath) : null;
+      if (editStyle && duration) {
+        graphics = await prepareEditingGraphics(editStyle, script, duration);
+        options = { ...options, editing: editStyle, motionPath: graphics.motionPath, captionsPath: graphics.captionsPath, burnCaptions: true };
+      }
+      const sound = script?.sound || (editStyle && script?.metadata?.strategy?.production?.audioPack !== false
+        ? { bed: editStyle.bed } : null);
+      if (sound && duration) {
+        try {
+          pack = await prepareAudioPack(sound, duration);
+          if (pack) options = { ...options, packBedPath: pack.bedPath, cuesPath: pack.cuesPath };
+        } catch (error) {
+          this.logger.warn(`Audio pack unavailable: ${error.message}`);
+        }
+      }
       if (this.mediaGeneration && options.productionId) {
         const generated = await this.mediaGeneration.generateClips({
           jobId: options.jobId || null,
@@ -658,7 +680,8 @@ class AIVideoGenerator {
             visualAssets,
             audioPath,
             outputPath,
-            options.estimatedDuration || this.calculateScriptDuration(script)
+            options.estimatedDuration || this.calculateScriptDuration(script),
+            options
           );
           this.lastVideoResult = {
             requestedProvider: generated.requestedProvider,
@@ -678,7 +701,7 @@ class AIVideoGenerator {
 
       // Optional free stock B-roll video clips (Pexels / Pixabay) when configured
       const studioSettings = await this.getStudioMediaSettings();
-      if (this.stockBRoll?.isAvailable() && studioSettings.stockBrollEnabled) {
+      if (!script.host && this.stockBRoll?.isAvailable() && studioSettings.stockBrollEnabled) {
         const prompts = [
           script?.hook?.text || script?.title,
           ...((script?.mainContent?.sections || []).map(section => `${section.title || ''} ${typeof section.content === 'string' ? section.content : ''}`))
@@ -752,7 +775,7 @@ class AIVideoGenerator {
       const reason = error && error.message ? error.message : String(error);
       this.logger.error(`Video provider generation failed; using the local slideshow: ${reason}`, error);
       try {
-        const produced = await this.generateSlideshowVideo(script, visualAssets, audioPath, outputPath);
+        const produced = await this.generateSlideshowVideo(script, visualAssets, audioPath, outputPath, options);
         this.lastVideoResult = {
           requestedProvider: this.lastVideoResult?.requestedProvider || 'configured-provider',
           actualProvider: 'slideshow', model: 'local-ffmpeg', mode: 'fallback', generatedSeconds: 0,
@@ -768,6 +791,9 @@ class AIVideoGenerator {
         };
         return produced;
       }
+    } finally {
+      if (pack) await pack.clean().catch(() => {});
+      if (graphics) await graphics.clean().catch(() => {});
     }
   }
 
@@ -897,7 +923,8 @@ class AIVideoGenerator {
       const videoPath = outputPath.replace('.mp4', '_visual.mp4');
       const duration = await this.resolveSlideshowDuration(script, audioPath);
       await this.renderSlidesToVideo(stills, duration, videoPath, {
-        motionEffect: options.motionEffect || process.env.VIDEO_MOTION_EFFECT || 'kenburns'
+        motionEffect: options.motionEffect || process.env.VIDEO_MOTION_EFFECT || 'kenburns',
+        editing: options.editing
       });
 
       // Add audio (plus optional auto-ducked background music & burned captions)
@@ -930,7 +957,7 @@ class AIVideoGenerator {
     } else {
       zoompan = `zoompan=z='1.06':x='(iw-iw/zoom)*(on/${safeFrames})':y='ih/2-(ih/zoom/2)':d=${safeFrames}:s=${width}x${height}:fps=30`;
     }
-    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},setpts=PTS-STARTPTS,setsar=1,format=yuv420p[s${inputIndex}]`;
+    return `[${inputIndex}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},${zoompan},setpts=PTS-STARTPTS,setsar=1,format=yuv420p,fps=30[s${inputIndex}]`;
   }
 
   async renderSlidesToVideo(stills, totalDuration, videoPath, options = {}) {
@@ -938,7 +965,7 @@ class AIVideoGenerator {
       throw new Error('No slides to render');
     }
 
-    const fade = 0.5;
+    const fade = options.editing?.fade || 0.5;
     const overlapDuration = fade * Math.max(0, stills.length - 1);
     const perSlide = Math.max(2, (totalDuration + overlapDuration) / stills.length);
     const motionEffect = String(options.motionEffect || process.env.VIDEO_MOTION_EFFECT || 'kenburns').toLowerCase();
@@ -980,7 +1007,7 @@ class AIVideoGenerator {
       for (let i = 1; i < stills.length; i++) {
         const out = `[v${i}]`;
         const offset = (i * (perSlide - fade)).toFixed(2);
-        const transition = transitions[(i - 1) % transitions.length];
+        const transition = options.editing?.transition || transitions[(i - 1) % transitions.length];
         filters.push(`${prev}[s${i}]xfade=transition=${transition}:duration=${fade}:offset=${offset}${out}`);
         prev = out;
       }
@@ -1012,7 +1039,7 @@ class AIVideoGenerator {
     for (let i = 1; i < stills.length; i++) {
       const out = `[v${i}]`;
       const offset = (i * (perSlide - fade)).toFixed(2);
-      filters.push(`${prev}[${i}:v]xfade=transition=fade:duration=${fade}:offset=${offset}${out}`);
+      filters.push(`${prev}[${i}:v]xfade=transition=${options.editing?.transition || 'fade'}:duration=${fade}:offset=${offset}${out}`);
       prev = out;
     }
     filters.push(`${prev}format=yuv420p[vfinal]`);
@@ -1299,7 +1326,7 @@ class AIVideoGenerator {
   }
 
   async resolveBgmTrack(options = {}, studioSettings = null) {
-    const candidate = options.bgmPath || process.env.BGM_TRACK_PATH || studioSettings?.bgmPath || null;
+    const candidate = options.bgmPath || process.env.BGM_TRACK_PATH || studioSettings?.bgmPath || options.packBedPath || null;
     if (candidate && await this.isUsableAudioFile(candidate)) {
       return candidate;
     }
@@ -1333,36 +1360,46 @@ class AIVideoGenerator {
     const useLoudnorm = isLoudnormEnabled(studioSettings.stored, options);
     const loudnormFilter = buildLoudnormFilter(options);
 
-    if (bgmPath || captionsPath || useLoudnorm) {
+    const overlays = [options.motionPath, captionsPath].filter(Boolean);
+    if (bgmPath || options.cuesPath || overlays.length || useLoudnorm) {
       const args = ['-y', ...videoInput, '-i', audioPath];
       const filterParts = [];
       let videoMap = '0:v:0';
       let audioMap = '1:a:0';
 
+      let audioInputCount = 2;
+      let mix = '[1:a]';
       if (bgmPath) {
         args.push('-stream_loop', '-1', '-i', bgmPath);
-        // Sidechain-duck background music cleanly under narration, then master to -14 LUFS
-        const postMix = useLoudnorm ? loudnormFilter : 'alimiter=limit=0.95';
         filterParts.push(
-          `[1:a]asplit=2[voice][sc]`,
-          `[2:a]volume=${bgmVolume.toFixed(2)}[music]`,
-          `[music][sc]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=350[ducked]`,
-          `[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2,${postMix}[aout]`
+          '[1:a]asplit=2[voice][sc]',
+          `[${audioInputCount++}:a]volume=${bgmVolume.toFixed(2)}[music]`,
+          '[music][sc]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=350[ducked]',
+          '[voice][ducked]amix=inputs=2:duration=first:normalize=0[bedmix]'
         );
-        audioMap = '[aout]';
-      } else if (useLoudnorm) {
-        filterParts.push(`[1:a]${loudnormFilter}[aout]`);
+        mix = '[bedmix]';
+      }
+      if (options.cuesPath) {
+        args.push('-i', options.cuesPath);
+        filterParts.push(
+          `[${audioInputCount}:a]volume=0.24[cues]`,
+          `${mix}[cues]amix=inputs=2:duration=first:normalize=0[cuemix]`
+        );
+        mix = '[cuemix]';
+      }
+      if (bgmPath || options.cuesPath || useLoudnorm) {
+        filterParts.push(`${mix}${useLoudnorm ? loudnormFilter : 'alimiter=limit=0.95'}[aout]`);
         audioMap = '[aout]';
       }
 
-      if (captionsPath) {
-        const burnFilter = buildBurnFilter(captionsPath, options.captionStyle || studioSettings.captionStyle || 'clean-bottom');
-        filterParts.push(`[0:v]${burnFilter},format=yuv420p[vout]`);
+      if (overlays.length) {
+        const filters = overlays.map(file => buildBurnFilter(file, options.captionStyle || studioSettings.captionStyle || 'clean-bottom'));
+        filterParts.push(`[0:v]${filters.join(',')},format=yuv420p[vout]`);
         videoMap = '[vout]';
       }
 
       args.push('-filter_complex', filterParts.join(';'), '-map', videoMap, '-map', audioMap);
-      if (captionsPath) {
+      if (overlays.length) {
         args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21');
       } else {
         args.push('-c:v', 'copy');

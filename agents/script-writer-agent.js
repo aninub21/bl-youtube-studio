@@ -1,3 +1,5 @@
+const { getEditingPreset } = require('../utils/editing-presets');
+const { languageDirective } = require('../utils/bl-production-options');
 const { Logger } = require('../utils/logger');
 const { AITextService } = require('../utils/ai-text-service');
 
@@ -58,6 +60,9 @@ class ScriptWriterAgent {
         return aiScript;
       }
       
+      if (strategy.production?.language && strategy.production.language !== 'en') {
+        throw new Error('The AI text provider must return a valid localized script for this language');
+      }
       this.logger.info('Using template script generation');
       // Generate script components
       const hook = await this.generateHook(strategy);
@@ -106,7 +111,14 @@ class ScriptWriterAgent {
       return null;
     }
 
+    const production = strategy.production || {};
+    const editing = getEditingPreset(production.editStyle);
     const prompt = `You are writing a YouTube script plan.
+Editing direction: ${editing?.direction || 'Use the requested video format.'}
+Suggested bed: ${editing?.bed || 'choose based on the subject'}; silence is allowed.
+${languageDirective(production.language)}
+Host mode: ${production.hostMode || 'off'}. In auto mode, choose a fictional visual host only if it improves the format. Otherwise leave host empty. In saved mode use this original character consistently: ${production.hostDescription || '(none)'}. In off mode leave host empty.
+Choose a background bed and selective sound effects to fit the script. Use silence if audio distracts. Cue fractions refer to playback time from 0 to 1.
 Return only valid JSON with this exact shape:
 {
   "title": "compelling title under 100 characters",
@@ -115,6 +127,10 @@ Return only valid JSON with this exact shape:
     { "title": "section title", "content": ["spoken script bullet"], "duration": 60 }
   ],
   "cta": "clear call to action",
+  "intro": "short spoken introduction",
+  "outro": "short spoken conclusion",
+  "host": "description of original fictional visual host, or empty",
+  "sound": { "bed": "warm|focused|tense|none", "cues": [{ "effect": "chime|whoosh|impact", "at": 0.2 }] },
   "claims": [
     { "text": "specific factual claim a reviewer must verify", "riskLevel": "standard|high", "sourceUrls": ["exact supplied source URL"] }
   ]
@@ -153,12 +169,17 @@ Avoid fabricated statistics, unsupported claims, and fake urgency. List every ex
       return {
         title: String(parsed.title).slice(0, 100),
         hook: this.normalizeAIHook(parsed.hook),
-        introduction: await this.generateIntroduction(strategy),
+        introduction: parsed.intro ? { greeting: '', topicIntro: String(parsed.intro), valueProposition: '', credibility: '', duration: '0:10' }
+          : production.language && production.language !== 'en' ? { greeting: '', topicIntro: '', valueProposition: '', credibility: '', duration: '0:00' } : await this.generateIntroduction(strategy),
         mainContent: {
           sections,
           totalDuration: this.calculateSectionsDuration(sections)
         },
-        conclusion: await this.generateConclusion(strategy),
+        conclusion: parsed.outro ? { recap: [], finalThought: String(parsed.outro), duration: '0:10' }
+          : production.language && production.language !== 'en' ? { recap: [], finalThought: '', duration: '0:00' } : await this.generateConclusion(strategy),
+        host: production.hostMode === 'saved' ? production.hostDescription
+          : production.hostMode === 'auto' ? String(parsed.host || '').slice(0, 600) : '',
+        sound: production.audioPack === false ? null : parsed.sound,
         callToAction: this.normalizeAICTA(parsed.cta, strategy),
         duration: this.estimateDuration({ sections }),
         tone: template.tone,
@@ -244,6 +265,14 @@ Avoid fabricated statistics, unsupported claims, and fake urgency. List every ex
   }
 
   normalizeAICTA(cta, strategy) {
+    if (strategy.production?.language && strategy.production.language !== 'en') {
+      const localized = typeof cta === 'string' ? { subscribe: cta } : cta || {};
+      return {
+        type: 'call_to_action', subscribe: String(localized.subscribe || localized.text || ''),
+        like: String(localized.like || ''), comment: String(localized.comment || ''),
+        nextVideo: String(localized.nextVideo || ''), duration: '15 seconds'
+      };
+    }
     if (cta && typeof cta === 'object') {
       return {
         type: 'call_to_action',

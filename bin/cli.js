@@ -36,7 +36,7 @@ function printHelp() {
 ${chalk.cyan.bold(`YouTube Automation Agent v${version}`)}
 
 ${chalk.white.bold('Usage:')}
-  youtube-automation-agent <command> [options]
+  bl-yt-auto <command> [options]
 
 ${chalk.white.bold('Commands:')}
   start                             Launch the operator dashboard & scheduler (default)
@@ -48,6 +48,8 @@ ${chalk.white.bold('Commands:')}
   create <topic> [options]          Generate a video right from the terminal
     --short                         Target short length (2-4 min) and auto-propose 3 vertical Shorts
     --length <short|medium|long>    Target video length
+    --language <code>               Content language override (en, hinglish, hi, es, etc.)
+    --edit-style <id|auto>          Choose a niche editing preset
     --style <format>                explainer | tutorial | list | review | story
     --recipe <recipe-id>            Apply a built-in channel recipe (e.g. faceless-history)
     --from-url <url>                Ingest a GitHub repo, blog post, or article as the source
@@ -72,6 +74,8 @@ async function runCreate({ args, flags }) {
     style: flags.style || null,
     length: flags.short ? 'short' : (flags.length || 'medium'),
     captionStyle: flags.captions || (flags.short ? 'kinetic-pop' : undefined),
+    language: flags.language,
+    editStyle: flags['edit-style'],
     source: 'cli'
   };
 

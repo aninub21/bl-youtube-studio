@@ -257,3 +257,19 @@ More from darkzOGx:
 - [open-sales-researcher](https://github.com/darkzOGx/open-sales-researcher): autonomous B2B company research. Works with Claude Code, Cursor, Copilot.
 - [darkzseo](https://github.com/darkzOGx/darkzseo): SEO tooling
 - [ConstructionBids.ai](https://constructionbids.ai): AI scans every federal, state & local public works bid and matches you to contracts you'll win.
+
+## BL YouTube Automation
+
+Install the repository skill from `skills/bl-yt-auto/` into your agent client as `/bl-yt-auto`. The CLI alias is `bl-yt-auto` when the package is installed as a command. From the clone, run `node bin/cli.js create "A beginner's guide to AI voiceover" --language hinglish` makes a Roman Hinglish job.
+
+The BL Studio sidebar has dedicated Reference analysis and Growth audit views. Channel setup contains production defaults. Channel production defaults start in English with visual hosts off. The script model can pick a generated music bed and timed sound effects. Choose **AI decides** or **Saved character** to use an original recurring visual host.
+
+Reference analysis accepts a public YouTube URL or a local video up to 128 MB. YouTube URLs use public metadata and optional captions (install `yt-dlp` for automatic retrieval or paste a transcript). File analysis uses FFmpeg and ffprobe for up to 15 minutes of scene changes, embedded captions, silence and loudness. Optional Tesseract adds OCR from sampled frames. The report identifies unavailable signals.
+
+The audit runs with daily analytics and can also run on demand. It uses comparable channel measurements, then searches recent same-niche YouTube results when videos fall behind their baseline or stall between day one and day seven. Recommendations are drafts. Connect the YouTube Data and Analytics APIs and a text provider to enable the complete flow.
+
+### Niche editing styles
+
+Open **Editing styles** in BL Studio to filter 12 presets by niche and replay motion examples. Pick a preset for one video in **Create video**, or set a channel default in **Channel setup**. **Match the niche** uses the topic and channel profile to pick a preset. From the clone, the same option is available with `node bin/cli.js create "Crispy masala toast" --edit-style food`.
+
+Presets add visual direction, animated title and chapter overlays, caption treatment and a suggested music bed. The local slideshow renderer also applies preset-specific scene transitions. Caption and chapter timing is estimated from the script and rendered narration duration.

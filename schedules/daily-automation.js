@@ -13,6 +13,7 @@ class DailyAutomation {
     this.generateContent = options.generateContent || null;
     this.engagement = options.engagement || null;
     this.experiments = options.experiments || null;
+    this.channelAudit = options.channelAudit || null;
   }
 
   async initialize() {
@@ -51,6 +52,13 @@ class DailyAutomation {
       cron.schedule('0 9 * * *', async () => {
         if (this.isEnabled) {
           await this.collectDailyAnalytics();
+          if (this.channelAudit) {
+            try {
+              await this.channelAudit.run();
+            } catch (error) {
+              await this.logAutomationEvent('daily_channel_audit', 'error', { error: error.message });
+            }
+          }
         }
       }, { scheduled: false })
     );

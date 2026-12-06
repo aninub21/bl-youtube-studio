@@ -1,3 +1,4 @@
+const { LANGUAGES } = require('../utils/bl-production-options');
 const { google } = require('googleapis');
 const fs = require('fs').promises;
 const fsSync = require('fs');
@@ -251,7 +252,8 @@ class PublishingSchedulingAgent {
     
     // Upload captions
     if (metadata.captions && metadata.captions.path) {
-      await this.uploadCaptions(videoId, metadata.captions.path);
+      await this.uploadCaptions(videoId, metadata.captions.path, safeMetadata.defaultLanguage,
+        LANGUAGES[metadata.seo?.metadata?.language]);
     }
     
     return videoUpload.data;
@@ -390,7 +392,7 @@ class PublishingSchedulingAgent {
     return { videoId, title, thumbnailPath: packaging.thumbnailPath };
   }
 
-  async uploadCaptions(videoId, captionsPath) {
+  async uploadCaptions(videoId, captionsPath, language = 'en', label = 'English') {
     try {
       const captionsContent = await fs.readFile(captionsPath, 'utf8');
       
@@ -399,8 +401,8 @@ class PublishingSchedulingAgent {
         requestBody: {
           snippet: {
             videoId: videoId,
-            language: 'en',
-            name: 'English Captions',
+            language,
+            name: `${label} Captions`,
             isDraft: false
           }
         },
